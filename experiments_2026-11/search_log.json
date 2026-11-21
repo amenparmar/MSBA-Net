@@ -1,0 +1,60 @@
+[
+ {
+  "time": "23:10:37",
+  "stage": "A augmentation",
+  "seed": 42,
+  "candidates": {
+   "MSBANetR34|60|": 82.064381067588,
+   "MSBANetR34|60|geo": 80.63857186062968,
+   "MSBANetR34|60|geophoto": 79.82740902899003
+  },
+  "chosen": [
+   "MSBANetR34",
+   60,
+   ""
+  ]
+ },
+ {
+  "time": "00:50:08",
+  "stage": "B EMA | 100 epochs",
+  "seed": 42,
+  "candidates": {
+   "MSBANetR34|60|": 82.064381067588,
+   "MSBANetR34|60|ema": 82.00705081836276,
+   "MSBANetR34|100|": 83.12527656762754
+  },
+  "chosen": [
+   "MSBANetR34",
+   100,
+   ""
+  ]
+ },
+ {
+  "time": "01:42:56",
+  "stage": "C combined | no boundary loss",
+  "seed": 42,
+  "candidates": {
+   "MSBANetR34|100|": 83.12527656762754,
+   "MSBANetR34|100|nobl": 82.98715301470662
+  },
+  "chosen": [
+   "MSBANetR34",
+   100,
+   ""
+  ]
+ },
+ {
+  "time": "03:40:23",
+  "stage": "D upscaled input",
+  "seed": 42,
+  "candidates": {
+   "MSBANetR34|100|": 83.12527656762754,
+   "MSBANetR34x15|100|": 83.30497690897647
+  },
+  "chosen": [
+   "MSBANetR34x15",
+   100,
+   ""
+  ]
+ }
+]

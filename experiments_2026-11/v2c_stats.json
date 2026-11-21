@@ -562,46 +562,71 @@
   "UNet": {
    "params_M": 7.762465,
    "gmacs": 12.033458176,
-   "latency_ms": 2.2739999985788018
+   "latency_ms": 2.213100000517443
   },
   "UNetPlusPlus": {
    "params_M": 9.159105,
    "gmacs": 34.447818752,
-   "latency_ms": 7.051699998555705
+   "latency_ms": 6.969450005271938
   },
   "AttUNet": {
    "params_M": 7.850713,
    "gmacs": 12.303859712,
-   "latency_ms": 2.6917499999399297
+   "latency_ms": 2.707649997319095
   },
   "DeepLabV3Plus": {
    "params_M": 40.340769,
    "gmacs": 17.182490624,
-   "latency_ms": 5.207750000408851
+   "latency_ms": 5.304000005708076
   },
   "HRNetW18": {
    "params_M": 9.634819,
    "gmacs": 4.567501824,
-   "latency_ms": 22.252499999012798
+   "latency_ms": 22.662899995339103
   },
   "SegFormerB1": {
    "params_M": 13.671233,
    "gmacs": 3.267493888,
-   "latency_ms": 4.3121500057168305
+   "latency_ms": 4.640999999537598
   },
   "MSBANet": {
    "params_M": 8.650786,
    "gmacs": 18.746441728,
-   "latency_ms": 4.6496499999193475
+   "latency_ms": 4.590150005242322
   },
   "MSBANetV2c": {
    "params_M": 11.439522,
    "gmacs": 19.853819904,
-   "latency_ms": 5.412749997049104
+   "latency_ms": 5.50564999866765
+  },
+  "MSBANetR34": {
+   "params_M": 10.139298,
+   "gmacs": 15.52418816,
+   "latency_ms": 6.7379499960225075
+  },
+  "UNetR34": {
+   "params_M": 9.061601,
+   "gmacs": 9.406775296,
+   "latency_ms": 3.4892000039690174
+  },
+  "MSBANetR34x15": {
+   "params_M": 10.139298,
+   "gmacs": 34.92939776,
+   "latency_ms": 10.310600002412684
+  },
+  "UNetR34x15": {
+   "params_M": 9.061601,
+   "gmacs": 21.165244416,
+   "latency_ms": 4.887249997409526
+  },
+  "MSBANetV3width": {
+   "params_M": 9.96564,
+   "gmacs": 11.027894272,
+   "latency_ms": 6.302449997747317
   }
  },
  "latency_meta": {
   "gpu_util_before_pct": "0",
-  "time": "2026-11-18 18:41:34"
+  "time": "2026-11-22 02:45:43"
  }
 }

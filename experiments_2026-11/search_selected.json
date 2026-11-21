@@ -1,0 +1,13 @@
+{
+ "model": "MSBANetR34",
+ "epochs": 100,
+ "recipe": "",
+ "rule": "greedy, NEU-Seg validation mIoU of seed 42 (fast search)",
+ "search_winner": {
+  "model": "MSBANetR34x15",
+  "epochs": 100,
+  "recipe": "",
+  "rule": "greedy, NEU-Seg validation mIoU of seed 42 (fast search)"
+ },
+ "override": "author decision 2026-11-20 ('Normal input (Recommended)'): the 1.5x upscaled input won by +0.17 pp validation mIoU (83.30 vs 83.13), within seed-to-seed variation, at about 3x the training cost; the 256x256 input is kept"
+}

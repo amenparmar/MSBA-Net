@@ -1,0 +1,55 @@
+{
+ "rule": "MSBA-Net v3 selection (2026-11-21), VALIDATION SCORES ONLY (best_val of each run; test results are not read).\nRule fixed before the scores were looked at: for every candidate, gain over the same-encoder pretrained U-Net on\nNEU-Seg (seed 42, 60 epochs) and on KolektorSDD2 (mean of seeds 42 and 100); score = mean of the two gains.\nThe winner is the highest score; candidates are the current pretrained MSBA-Net, its no-BGFF variant and the\nthree v3 variants. Writes v3_selection.json.",
+ "unet": {
+  "neu_val": 81.36414037977384,
+  "ksdd2_val": 64.11351169062026
+ },
+ "candidates": {
+  "MSBANetR34": {
+   "neu_val": 82.064381067588,
+   "ksdd2_val": 63.146549980483485,
+   "ksdd2_val_s42": 63.960216516011194,
+   "ksdd2_val_s100": 62.33288344495578,
+   "gain_neu": 0.7002406878141585,
+   "gain_ks": -0.966961710136772,
+   "score": -0.13336051116130676
+  },
+  "MSBANetR34noBGFF": {
+   "neu_val": null,
+   "ksdd2_val": 64.73233718214212,
+   "ksdd2_val_s42": 65.33701045075391,
+   "ksdd2_val_s100": 64.12766391353033,
+   "gain_neu": null,
+   "gain_ks": 0.6188254915218607,
+   "score": null
+  },
+  "MSBANetV3width": {
+   "neu_val": 82.37632578793767,
+   "ksdd2_val": 65.718987283573,
+   "ksdd2_val_s42": 65.95174634904679,
+   "ksdd2_val_s100": 65.48622821809923,
+   "gain_neu": 1.0121854081638304,
+   "gain_ks": 1.6054755929527431,
+   "score": 1.3088305005582868
+  },
+  "MSBANetV3route": {
+   "neu_val": 82.12785981458588,
+   "ksdd2_val": 65.17073435428665,
+   "ksdd2_val_s42": 63.91004762337225,
+   "ksdd2_val_s100": 66.43142108520104,
+   "gain_neu": 0.7637194348120317,
+   "gain_ks": 1.0572226636663942,
+   "score": 0.910471049239213
+  },
+  "MSBANetV3full": {
+   "neu_val": 82.1676466731359,
+   "ksdd2_val": 64.49088680620646,
+   "ksdd2_val_s42": 65.36471200103932,
+   "ksdd2_val_s100": 63.6170616113736,
+   "gain_neu": 0.8035062933620623,
+   "gain_ks": 0.3773751155862044,
+   "score": 0.5904407044741333
+  }
+ },
+ "winner": "MSBANetV3width"
+}

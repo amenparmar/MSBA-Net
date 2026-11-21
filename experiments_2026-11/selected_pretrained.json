@@ -1,0 +1,10 @@
+{
+ "scores_mean_val_s42_s100": {
+  "MSBANetR34_e30": 80.97221851022593,
+  "MSBANetR34_e60": 82.27732787215587,
+  "MSBANetR50_e30": 80.58964347399441,
+  "MSBANetR50_e60": 82.27285677127134
+ },
+ "selected": "MSBANetR34_e60",
+ "rule": "highest mean NEU-Seg validation mIoU"
+}

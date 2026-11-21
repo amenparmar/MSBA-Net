@@ -28,7 +28,7 @@ BIN_NAMES = ["<=256", "257-1024", "1025-4096", ">4096"]
 ALL_MODELS = ["UNet", "UNetPlusPlus", "AttUNet", "DeepLabV3Plus", "HRNetW18", "SegFormerB1", "MSBANet"]
 LOG = os.path.join(C.HERE, "ksdd2.log")
 # U-Net++ needs 13 GB at batch 16 x 672 x 256 (GPU has 12 GB): its batch of 16 is processed as 2 x 8 with summed gradients
-ACCUM = {"UNetPlusPlus": 2}
+ACCUM = {"UNetPlusPlus": 2, "MSBANetR50": 2, "UNetR50": 2, "MSBANetR34x15": 2}   # upscaled input: memory   # R50 variants: memory safety at 672x256 (same rule as U-Net++)
 # ablation variants on KolektorSDD2 (added 2026-11-18 after the seed-42 results showed many false blobs for MSBA-Net):
 # name -> (architecture in common.MODELS, loss_cfg). Arch2 = MSFP only; Arch3 = MSFP + BAS without BGFF;
 # MSBANet_noBL = full architecture trained without the boundary loss term.
@@ -116,19 +116,26 @@ if __name__ == "__main__":
     ap.add_argument("root"); ap.add_argument("--seeds", default=",".join(map(str, C.SEEDS)))
     ap.add_argument("--models", default=",".join(ALL_MODELS)); ap.add_argument("--epochs", type=int, default=40)
     ap.add_argument("--prefix", default="ksdd2")
+    ap.add_argument("--recipe", default="", help="training recipe name as in dev_v2.py (2026-11-19); run id gets _r<name>")
     a = ap.parse_args()
+    RECIPES = {"geo": {"geo": True}, "geophoto": {"geo": True, "photo": True}, "geoema": {"geo": True, "ema": 0.999},
+               "geophotoema": {"geo": True, "photo": True, "ema": 0.999}, "ema": {"ema": 0.999}, "photo": {"photo": True}}
+    nobl = a.recipe.endswith("nobl"); rbase = a.recipe[:-4].rstrip("_") if nobl else a.recipe
+    REC = RECIPES[rbase] if rbase else None
     D = load(a.root)
     log(f"KolektorSDD2: {json.dumps(D['info'])}; train {len(D['train']['ids'])} / val {len(D['val']['ids'])} / test {len(D['test']['ids'])}")
     plan = [(s, m) for s in map(int, a.seeds.split(",")) for m in a.models.split(",")]
     for i, (s, m) in enumerate(plan, 1):
-        rid = f"{a.prefix}_{m}_s{s}"; jp = os.path.join(C.RUNS, rid + ".json")
+        rid = f"{a.prefix}_{m}_s{s}" + (f"_r{a.recipe}" if a.recipe else ""); jp = os.path.join(C.RUNS, rid + ".json")
         if os.path.exists(jp) and json.load(open(jp)).get("test"):
             continue
         t0 = time.time()
         try:
             arch, cfg = VARIANTS.get(m, (m, None))
+            if nobl:
+                cfg = dict(cfg or {}, lambda_boundary=0.0)
             r = C.train_run(rid, arch, {"train": D["train"], "val": D["val"]}, a.epochs, s, nc=1, flips=True, test_sets={},
-                            accum=ACCUM.get(arch, 1), compact=True, loss_cfg=cfg)
+                            accum=ACCUM.get(arch, 1), compact=True, loss_cfg=cfg, recipe=REC)
             r["variant"] = m
             net = C.MODELS[arch](1).to(C.DEV); net.load_state_dict(torch.load(os.path.join(C.RUNS, rid + ".pth"), map_location=C.DEV))
             r["dataset"] = "kolektorsdd2"; r["test"] = {"test": evaluate(net, D["test"])}

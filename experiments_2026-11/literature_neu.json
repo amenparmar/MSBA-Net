@@ -1,0 +1,106 @@
+{
+ "_note": "NEU-Seg mIoU values reported by the original authors (2026-11-19). 'verified' = number read in the primary source (abstract or open full text) on 2026-11-19; otherwise taken from the protocol table of Zou et al., Sensors 26, 6705 (2026), Table 13. Splits/inputs/pretraining as given there (NR = not reported). Bibliographic data checked on Crossref.",
+ "rows": [
+  {
+   "method": "PGA-Net",
+   "key": "dong2023pganet",
+   "year": 2020,
+   "miou": 82.15,
+   "split": "3630/--/840",
+   "input": "192",
+   "pretrain": "ImageNet",
+   "verified": "abstract"
+  },
+  {
+   "method": "FDSNet",
+   "key": "zhang2022fdsnet",
+   "year": 2022,
+   "miou": 78.8,
+   "split": "6:2:2",
+   "input": "200",
+   "pretrain": "NR",
+   "verified": "survey"
+  },
+  {
+   "method": "SPEED",
+   "key": "guo2023speed",
+   "year": 2023,
+   "miou": 92.34,
+   "split": "NR",
+   "input": "448",
+   "pretrain": "NR",
+   "verified": "survey"
+  },
+  {
+   "method": "Zuo et al.",
+   "key": "zuo2023pixel",
+   "year": 2023,
+   "miou": 86.62,
+   "split": "3600/--/900",
+   "input": "224",
+   "pretrain": "ImageNet",
+   "verified": "survey"
+  },
+  {
+   "method": "DDSNet",
+   "key": "yin2024ddsnet",
+   "year": 2024,
+   "miou": 85.12,
+   "split": "NR",
+   "input": "200",
+   "pretrain": "NR",
+   "verified": "survey"
+  },
+  {
+   "method": "FPN + LDM augmentation",
+   "key": "leinena2024ldm",
+   "year": 2024,
+   "miou": 76.7,
+   "split": "2541/1089/840",
+   "input": "200",
+   "pretrain": "NR",
+   "verified": "full text"
+  },
+  {
+   "method": "WFF-Net",
+   "key": "xiao2025wffnet",
+   "year": 2025,
+   "miou": 85.7,
+   "split": "7:1:2",
+   "input": "256",
+   "pretrain": "ResNet-50",
+   "verified": "survey"
+  },
+  {
+   "method": "PFENet",
+   "key": "yan2025pfenet",
+   "year": 2025,
+   "miou": 77.0,
+   "split": "7:0:3",
+   "input": "224",
+   "pretrain": "ImageNet",
+   "verified": "survey"
+  },
+  {
+   "method": "EA-SegNet",
+   "key": "wang2025easegnet",
+   "year": 2025,
+   "miou": 85.2,
+   "split": "2178/726/840",
+   "input": "200",
+   "pretrain": "NR",
+   "verified": "survey"
+  },
+  {
+   "method": "DMS-UNet",
+   "key": "liu2026dmsunet",
+   "year": 2026,
+   "miou": 84.37,
+   "split": "NR",
+   "input": "NR",
+   "pretrain": "NR",
+   "verified": "abstract"
+  }
+ ],
+ "_bib": "BibTeX entries are generated from Crossref by make_literature_bib.ps1 -> literature_neu_crossref.bib (never hand-typed)."
+}

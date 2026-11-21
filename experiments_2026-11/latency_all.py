@@ -7,7 +7,7 @@ import numpy as np, torch
 from torch.utils.flop_counter import FlopCounterMode
 import common as C
 
-MODELS = ["UNet", "UNetPlusPlus", "AttUNet", "DeepLabV3Plus", "HRNetW18", "SegFormerB1", "MSBANet", "MSBANetV2c"]
+MODELS = ["UNet", "UNetPlusPlus", "AttUNet", "DeepLabV3Plus", "HRNetW18", "SegFormerB1", "MSBANet", "MSBANetV2c", "MSBANetR34", "UNetR34", "MSBANetR34x15", "UNetR34x15", "MSBANetV3width"]
 util = os.popen("nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits").read().strip()
 print("GPU utilisation before timing:", util, "%")
 eff = {}

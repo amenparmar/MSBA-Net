@@ -37,3 +37,16 @@ Each `runs/<run>.json` stores the configuration, the validation curve, the best 
 - **Model checkpoints (`runs/*.pth`)** are not included, because they are too large for the repository.
 - **Non-determinism:** GPU kernels are not deterministic. On KolektorSDD2, a repeated DeepLabv3+ run with the same seed reached 38.25% instead of 36.11% IoU (`runs/ksdd2rerun_*`).
 - **`*.log` files** are the original run logs. `neu_tta.json` holds a test-time-augmentation check that the paper does not use.
+
+## Added 2026-11-22: pretrained encoder, Severstal, defect-size analysis, MSBA-Net v3
+| Paper | Script | Output |
+|---|---|---|
+| Pretrained MSBA-Net (ImageNet ResNet-34) and the same-encoder U-Net control | `msba_pretrained.py`; selection `select_winner.py`, recipe search `search_fast.py`; final runs `final_search_queue.py`; statistics `final_stats.py` | `selected_pretrained.json`, `search_log.json`, `search_selected.json`, `final_stats.json`, `runs/neu_*R34*`, `runs/ksdd2_*R34*` |
+| Published NEU-Seg results (Table 5) | `literature_neu.json`; BibTeX from Crossref with `make_literature_bib.ps1` | `literature_neu_crossref.bib` |
+| Defect-size analysis (Table 6) | `why_analysis.py` | `why_analysis.json` |
+| Severstal (5 seeds, own 70/10/20 split) | `severstal.py`, `severstal_queue*.sh`, `severstal_stats.py` | `runs/sev_*`, `severstal_stats.json` |
+| MSBA-Net v3 (width head + zero-initialised gates) | `msba_v3.py`; selection on validation only `v3_queue.py`, `v3_select.py`; finals `v3_final_queue*.py`; statistics `v3_stats.py` | `v3_selection.json`, `v3_stats.json`, `runs/*MSBANetV3*` |
+| Prior-art check for v3 | | `V3_NOVELTY_CHECK.md` |
+
+Severstal data: https://www.kaggle.com/c/severstal-steel-defect-detection (not redistributed). v3 variants that were tried and dropped
+on validation (width-supervised routing, width-gated fusion) are in `msba_v3.py` and `v3_selection.json`.

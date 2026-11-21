@@ -239,7 +239,57 @@ def set_seed(s):
     random.seed(s); np.random.seed(s); torch.manual_seed(s); torch.cuda.manual_seed_all(s)
 
 
-def train_run(run_id, model_name, data, epochs, seed, nc=1, loss_cfg=None, flips=False, test_sets=None, aug=False, accum=1, compact=False):
+@torch.no_grad()
+def ema_update(ema, model, d):
+    """EMA of the weights (same arithmetic as a per-tensor loop, done with batched _foreach kernels for speed)."""
+    pe, pm_ = list(ema.parameters()), [p.detach() for p in model.parameters()]
+    torch._foreach_mul_(pe, d); torch._foreach_add_(pe, pm_, alpha=1 - d)
+    for be, bm in zip(ema.buffers(), model.buffers()):
+        be.copy_(bm)
+
+
+def recipe_aug(x, y, b, recipe, g):
+    """Training-recipe augmentation (2026-11-19 search; off unless a recipe is given). geo: per-sample random scale
+    (0.8-1.25), rotation (+-10 deg) and shift (+-10 %) by one affine warp (image bilinear, mask/boundary nearest,
+    zero padding = background); photo: brightness (+-0.1), contrast (0.8-1.2 about the image mean), gamma (0.8-1.25)."""
+    n = x.shape[0]; dev = x.device
+    u = lambda lo, hi: lo + (hi - lo) * torch.rand(n, generator=g, device=dev)
+    if recipe.get("geo"):
+        s, a = u(0.8, 1.25), u(-10, 10) * math.pi / 180
+        tx, ty = u(-0.1, 0.1), u(-0.1, 0.1)
+        th = torch.stack([torch.stack([torch.cos(a) / s, -torch.sin(a) / s, tx], 1),
+                          torch.stack([torch.sin(a) / s, torch.cos(a) / s, ty], 1)], 1)
+        grid = F.affine_grid(th, list(x.shape), align_corners=False)
+        x = F.grid_sample(x, grid, mode="bilinear", padding_mode="zeros", align_corners=False)
+        b = F.grid_sample(b, grid, mode="nearest", padding_mode="zeros", align_corners=False)
+        yf = y.float().unsqueeze(1) if y.dim() == 3 else y
+        yw = F.grid_sample(yf, grid, mode="nearest", padding_mode="zeros", align_corners=False)
+        y = yw[:, 0].long() if y.dim() == 3 else yw
+    if recipe.get("photo"):
+        m = x.mean((1, 2, 3), keepdim=True)
+        x = ((x - m) * u(0.8, 1.2).view(-1, 1, 1, 1) + m + u(-0.1, 0.1).view(-1, 1, 1, 1)).clamp(0, 1)
+        x = x.clamp_min(1e-6) ** u(0.8, 1.25).view(-1, 1, 1, 1)
+    return x, y, b
+
+
+class Upscaled(nn.Module):
+    """Runs a network on an upscaled input (factor s, sides rounded to multiples of 32) and returns logits at the
+    original resolution, so losses and metrics are computed on the original pixels."""
+    def __init__(self, net, s):
+        super().__init__(); self.net, self.s = net, s
+
+    def param_groups(self, lr):
+        return self.net.param_groups(lr)
+
+    def forward(self, x):
+        H, W = x.shape[-2:]; h, w = int(round(H * self.s / 32)) * 32, int(round(W * self.s / 32)) * 32
+        lg, bd = self.net(F.interpolate(x, size=(h, w), mode="bilinear", align_corners=False))
+        lg = F.interpolate(lg, size=(H, W), mode="bilinear", align_corners=False)
+        return lg, (F.interpolate(bd, size=(H, W), mode="bilinear", align_corners=False) if bd is not None else None)
+
+
+def train_run(run_id, model_name, data, epochs, seed, nc=1, loss_cfg=None, flips=False, test_sets=None, aug=False, accum=1, compact=False,
+              recipe=None):
     """data: dict(train=..., val=...). test_sets: {name: split}. Saves runs/<run_id>.json (skips if present)."""
     out_p = os.path.join(RUNS, run_id + ".json")
     if os.path.exists(out_p):
@@ -252,7 +302,9 @@ def train_run(run_id, model_name, data, epochs, seed, nc=1, loss_cfg=None, flips
         crit = CompositeLoss(**lc).to(DEV)
     else:
         crit = MultiClassComposite(nc, (loss_cfg or {}).get("lambda_boundary", 0.4)).to(DEV)
-    opt = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-4)
+    # models with a pretrained encoder define param_groups (encoder at 0.1x learning rate); all others unchanged
+    opt = torch.optim.AdamW(model.param_groups(1e-3) if hasattr(model, "param_groups") else model.parameters(),
+                            lr=1e-3, weight_decay=1e-4)
     sch = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=epochs)
     # whole training split kept on the GPU (same batches and order as before, no per-batch host->device copies)
     X, B = data["train"]["image"].to(DEV), data["train"]["boundary"].to(DEV)
@@ -263,6 +315,13 @@ def train_run(run_id, model_name, data, epochs, seed, nc=1, loss_cfg=None, flips
         torch.cuda.empty_cache()
     g = torch.Generator().manual_seed(seed)
     g_aug = torch.Generator(device=DEV).manual_seed(seed + 77) if aug else None
+    g_rec = torch.Generator(device=DEV).manual_seed(seed + 99) if recipe else None
+    ema = None
+    if recipe and recipe.get("ema"):
+        import copy
+        ema = copy.deepcopy(model).eval()
+        for p_ in ema.parameters():
+            p_.requires_grad_(False)
     hist = {"train_loss": [], "val_iou": [], "epoch_s": []}
     best, best_state = -1.0, None
     for ep in range(epochs):
@@ -282,32 +341,45 @@ def train_run(run_id, model_name, data, epochs, seed, nc=1, loss_cfg=None, flips
                     x, y, b = x.flip(-2), y.flip(-2), b.flip(-2)
             if aug:
                 x = degrade_aug(x, g_aug)
+            if recipe:
+                x, y, b = recipe_aug(x, y, b, recipe, g_rec)
             opt.zero_grad(set_to_none=True)
             if accum == 1:
                 with torch.autocast("cuda", dtype=torch.bfloat16):      # bf16 mixed precision; loss in FP32
                     pm, pb = model(x)
                 pm = pm.float(); pb = pb.float() if pb is not None else None
                 loss = crit(pm, y, pb, b) if use_b else crit(pm, y)
+                if hasattr(model, "aux_loss"):     # v3: width head + routing loss (computed from the mask)
+                    loss = loss + model.aux_loss(pb, y)
                 loss.backward(); opt.step(); tl += loss.item(); nb += 1
+                if ema is not None:
+                    ema_update(ema, model, recipe["ema"])
             else:       # memory-limited models only: the batch of 16 in `accum` chunks, gradients summed (mean loss)
                 lsum = 0.0
                 for xc, yc, bc in zip(x.chunk(accum), y.chunk(accum), b.chunk(accum)):
                     with torch.autocast("cuda", dtype=torch.bfloat16):
                         pm, pb = model(xc)
                     pm = pm.float(); pb = pb.float() if pb is not None else None
-                    loss = (crit(pm, yc, pb, bc) if use_b else crit(pm, yc)) * (len(xc) / len(x))
+                    loss = (crit(pm, yc, pb, bc) if use_b else crit(pm, yc))
+                    if hasattr(model, "aux_loss"):
+                        loss = loss + model.aux_loss(pb, yc)
+                    loss = loss * (len(xc) / len(x))
                     loss.backward(); lsum += loss.item()
                 opt.step(); tl += lsum; nb += 1
+                if ema is not None:
+                    ema_update(ema, model, recipe["ema"])
         sch.step()
-        vp = predict(model, data["val"]["image"], nc)
+        evm = ema if ema is not None else model          # with EMA, the averaged weights are validated and kept
+        vp = predict(evm, data["val"]["image"], nc)
         v = binary_metrics(vp, data["val"]["mask"])["iou"] if nc == 1 else multiclass_metrics(vp, data["val"]["mask"], nc)["miou_defects"]
         hist["train_loss"].append(tl / nb); hist["val_iou"].append(v); hist["epoch_s"].append(time.time() - t0)
         if os.environ.get("EPOCH_LOG"):         # progress only; does not affect training
             open(os.environ["EPOCH_LOG"], "a").write(f"{time.strftime('%H:%M:%S')} {run_id} ep {ep + 1}/{epochs} loss {tl / nb:.4f} val {v:.2f} ({time.time() - t0:.0f}s)" + "\n")
         if v > best:
-            best = v; best_state = {k: t.detach().clone() for k, t in model.state_dict().items()}
+            best = v; best_state = {k: t.detach().clone() for k, t in evm.state_dict().items()}
     model.load_state_dict(best_state)
     res = {"run_id": run_id, "model": model_name, "seed": seed, "epochs": epochs, "loss_cfg": loss_cfg, "aug": aug, "accum": accum,
+           "recipe": recipe,
            "best_val": best, "best_epoch": int(np.argmax(hist["val_iou"])) + 1, "history": hist, "test": {}}
     for name, split in (test_sets or {}).items():
         tp = predict(model, split["image"], nc)
@@ -329,3 +401,22 @@ HAS_BOUNDARY |= {"MSBANetV2a", "MSBANetV2b"}
 from msba_v2 import MSBANetV2c, MSBANetV2d
 MODELS.update({"MSBANetV2c": lambda nc: MSBANetV2c(1, nc, 32), "MSBANetV2d": lambda nc: MSBANetV2d(1, nc, 32)})
 HAS_BOUNDARY |= {"MSBANetV2c", "MSBANetV2d"}
+# MSBA-Net with ImageNet-pretrained ResNet-34 encoder (2026-11-19; comparison with published results)
+from msba_pretrained import MSBANetR34
+MODELS.update({"MSBANetR34": lambda nc: MSBANetR34(1, nc)})
+HAS_BOUNDARY |= {"MSBANetR34"}
+MODELS.update({"MSBANetR50": lambda nc: MSBANetR34(1, nc, backbone="resnet50")})
+HAS_BOUNDARY |= {"MSBANetR50"}
+from msba_pretrained import UNetPretrained
+MODELS.update({"UNetR34": lambda nc: UNetPretrained(1, nc), "UNetR50": lambda nc: UNetPretrained(1, nc, backbone="resnet50")})
+# upscaled-input variant of the pretrained MSBA-Net (2026-11-19 search)
+MODELS.update({"MSBANetR34x15": lambda nc: Upscaled(MSBANetR34(1, nc), 1.5)})
+HAS_BOUNDARY |= {"MSBANetR34x15"}
+MODELS.update({"UNetR34x15": lambda nc: Upscaled(UNetPretrained(1, nc), 1.5)})
+# MSBA-Net v3: width-guided scale routing (2026-11-21; see msba_v3.py); not in HAS_BOUNDARY (own auxiliary loss)
+from msba_v3 import MSBANetV3, MSBANetR34NoBGFF, V3_VARIANTS
+for _n, _kw in V3_VARIANTS.items():
+    MODELS[_n] = (lambda kw: lambda nc: MSBANetV3(1, nc, **kw))(_kw)
+MODELS["MSBANetR34noBGFF"] = lambda nc: MSBANetR34NoBGFF(1, nc)
+HAS_BOUNDARY |= {"MSBANetR34noBGFF"}
+
