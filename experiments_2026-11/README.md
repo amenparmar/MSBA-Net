@@ -50,3 +50,15 @@ Each `runs/<run>.json` stores the configuration, the validation curve, the best 
 
 Severstal data: https://www.kaggle.com/c/severstal-steel-defect-detection (not redistributed). v3 variants that were tried and dropped
 on validation (width-supervised routing, width-gated fusion) are in `msba_v3.py` and `v3_selection.json`.
+
+## Added 2026-12-11: NEU-Seg without shared scenes
+The official NEU-Seg split contains rotated copies of the same images in its training and test parts. The comparison between MSBA-Net v3 and
+the same-encoder U-Net was therefore repeated on a split in which all rotations of a scene stay in one part.
+
+| Step | Script | Output |
+|---|---|---|
+| Group the 4470 images into 1101 scenes, build the scene-level split (3267/363/840 images, no shared scenes) | `scene_split/neu_scenes.py` | `scene_split/neu_scenes.json` (`split_scene`) |
+| Training, 5 seeds, 100 epochs: `python neu_split_exp.py scene MSBANetV3width,UNetR34 42,100,2026,7,123 100` | `scene_split/neu_split_exp.py` | `runs/neusplit-scene_*_e100.json` |
+| Statistics (paired over seeds), next to the official split | `scene_split/v3_scene_stats.py` | `scene_split/v3_scene_stats.json` |
+
+`neu_scenes.json` holds image names and indices only, no images.
