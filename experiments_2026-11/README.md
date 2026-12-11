@@ -51,14 +51,20 @@ Each `runs/<run>.json` stores the configuration, the validation curve, the best 
 Severstal data: https://www.kaggle.com/c/severstal-steel-defect-detection (not redistributed). v3 variants that were tried and dropped
 on validation (width-supervised routing, width-gated fusion) are in `msba_v3.py` and `v3_selection.json`.
 
-## Added 2026-12-11: NEU-Seg without shared scenes
+## Added 2026-12-11: NEU-Seg without rotated copies
 The official NEU-Seg split contains rotated copies of the same images in its training and test parts. The comparison between MSBA-Net v3 and
 the same-encoder U-Net was therefore repeated on a split in which all rotations of a scene stay in one part.
 
 | Step | Script | Output |
 |---|---|---|
-| Group the 4470 images into 1101 scenes, build the scene-level split (3267/363/840 images, no shared scenes) | `scene_split/neu_scenes.py` | `scene_split/neu_scenes.json` (`split_scene`) |
+| Group the 4470 images into 1101 scenes, build the scene-level split (3267/363/840 images; all rotations of a scene in one part) | `scene_split/neu_scenes.py` | `scene_split/neu_scenes.json` (`split_scene`) |
 | Training, 5 seeds, 100 epochs: `python neu_split_exp.py scene MSBANetV3width,UNetR34 42,100,2026,7,123 100` | `scene_split/neu_split_exp.py` | `runs/neusplit-scene_*_e100.json` |
 | Statistics (paired over seeds), next to the official split | `scene_split/v3_scene_stats.py` | `scene_split/v3_scene_stats.json` |
+| Search for scenes that still overlap after a shift (up to 50 of 200 px) | `scene_split/neu_shift_overlap.py` | `scene_split/neu_shift_overlap.json` |
+| Scores without the overlapping test images (needs the checkpoints in `runs/*.pth`, which are not included) | `scene_split/scene_clean_eval.py` | `scene_split/scene_clean_eval.json` |
+
+**Limit of the scene-level split:** scenes were grouped by rotations and flips only. After a shift, 129 of the 840 test images still share part
+of their surface with a training or validation image. Both results are therefore reported: all 840 test images, v3 78.95 and U-Net 78.11
+(+0.84 pp, p = 0.030); the 711 images without such overlap, v3 78.63 and U-Net 77.61 (+1.02 pp, p = 0.024).
 
 `neu_scenes.json` holds image names and indices only, no images.
