@@ -1,0 +1,49 @@
+% MSBA-Net v3 (width head + zero-initialised residual gates), black and white (TikZ). Matches msba_v3.py
+% (MSBANetV3width: route=False, wfuse=False). Needs: \usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds}
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize, >={Stealth[length=1.8mm]},
+  blk/.style={draw, thick, rounded corners=1.5pt, minimum width=17mm, text width=16mm, minimum height=11mm, align=center, fill=white, inner sep=1.5pt},
+  enc/.style={blk, fill=black!10},
+  bot/.style={blk, fill=black!28},
+  aux/.style={blk, dashed},
+  arr/.style={->, thick},
+  skip/.style={->, thick, densely dashed},
+  lbl/.style={font=\sffamily\tiny, inner sep=1.2pt},
+]
+% ---------------- encoder (pretrained ResNet-34 stages; every MSFP / CA enters through a zero-initialised gate) -------
+\node[blk] (in) at (0,0)    {Input\\$1{\times}256{\times}256$};
+\node[enc] (e1) at (2.15,0) {Enc 1\\Conv + $\gamma$MSFP\\$32{\times}256^2$};
+\node[enc] (e2) at (4.3,0)  {Enc 2\\stem + $\gamma$MSFP\\$64{\times}128^2$};
+\node[enc] (e3) at (6.45,0) {Enc 3\\layer1 + $\gamma$MSFP\\$64{\times}64^2$};
+\node[enc] (e4) at (8.6,0)  {Enc 4\\layer2 +\\$\gamma$MSFP\\+ $\gamma$CA\\$128{\times}32^2$};
+\node[bot] (b)  at (10.75,0){Bottleneck\\layer3 + $\gamma$CA\\$256{\times}16^2$};
+% ---------------- decoder ----------------
+\node[blk] (d4) at (8.6,-2.4)  {Dec 4\\$128{\times}32^2$};
+\node[blk] (d3) at (6.45,-2.4) {Dec 3\\$64{\times}64^2$};
+\node[blk] (d2) at (4.3,-2.4)  {Dec 2\\$64{\times}128^2$};
+\node[blk] (d1) at (2.15,-2.4) {Dec 1 ($\mathbf{D}_1$)\\$32{\times}256^2$};
+\node[blk] (out) at (-0.2,-2.4) {$1{\times}1$ Conv\\$\hat{\mathbf{Y}}_{\text{mask}}$};
+\node[aux, text width=19mm] (wh) at (2.15,-4.45) {width head\\$1{\times}1$ Conv $\to\hat{W}$\\(training only)};
+\node[aux, text width=26mm] (wt) at (6.1,-4.45) {width target $W$\\$\sum_{k=0}^{24} Y\ominus^{k}B_3$ (Eq.~\ref{eq:width})};
+\node[lbl, align=left, anchor=north] at ($(out.south)+(0,-0.12)$) {region loss (Eq.~\ref{eq:total_loss})\\without $\mathcal{L}_{\text{bound}}$};
+\draw[arr] (in) -- (e1);
+\foreach \a/\c in {e1/e2, e2/e3, e3/e4, e4/b}{\draw[arr] (\a) -- (\c);}
+\draw[arr] (b.south) |- node[lbl, pos=0.75, above]{up} (d4.east);
+\foreach \a/\c in {d4/d3, d3/d2, d2/d1}{\draw[arr] (\a) -- node[lbl, above]{up} (\c);}
+\draw[arr] (d1) -- (out);
+\foreach \k in {1,2,3,4}{\draw[skip] (e\k.south) -- (d\k.north);}
+\node[lbl, fill=white] at (7.525,-1.2) {skip (concat)};
+\draw[arr, dashed] (d1) -- (wh);
+\draw[<->, thick, dashed] (wh) -- node[lbl, above]{$0.4\,\mathcal{L}_{\text{BCE}}$} (wt);
+% ---------------- inset: zero-initialised residual gate ----------------
+\begin{scope}[shift={(9.1,-4.45)}]
+  \node[lbl] (fi) at (-1.35,0) {$\mathbf{F}_{\text{in}}$};
+  \node[draw, thick, rounded corners=1.5pt, minimum width=9mm, minimum height=5mm] (f) at (0,0) {$f$};
+  \node[draw, thick, circle, inner sep=0.6pt] (g) at (0.95,0) {$\times\gamma$};
+  \node[draw, thick, circle, inner sep=0.5pt] (p) at (1.85,0) {$+$};
+  \node[lbl] (fo) at (2.75,0) {$\mathbf{F}_{\text{out}}$};
+  \draw[arr] (fi) -- (f); \draw[arr] (f) -- (g); \draw[arr] (g) -- (p); \draw[arr] (p) -- (fo);
+  \draw[arr] (fi.north) to[out=50, in=130] node[lbl, above]{identity} (p.north);
+  \node[lbl, align=center] at (0.95,-0.62) {$\gamma = 0$ at start};
+\end{scope}
+\end{tikzpicture}

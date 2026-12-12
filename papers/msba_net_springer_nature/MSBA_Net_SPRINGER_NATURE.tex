@@ -1,0 +1,387 @@
+\documentclass[pdflatex,sn-mathphys-num]{sn-jnl}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{mathtools}
+\usepackage{adjustbox}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds}
+\usepackage{xurl}
+\providecommand{\doi}[1]{\url{https://doi.org/#1}}
+\setlength{\emergencystretch}{3em}
+\raggedbottom
+\begin{document}
+\title[MSBA-Net for Steel Surface Defect Segmentation]{MSBA-Net: Multi-Scale Feature Preservation, Context Aggregation, and Width-Aware Learning for Small Steel Surface Defect Segmentation}
+\author*[1]{\fnm{Amen} \sur{Parmar}}\email{amen.2502010010@muj.manipal.edu}
+\author[1]{\fnm{Varun}}
+\affil*[1]{\orgdiv{Department of Computer Science and Engineering}, \orgname{Manipal University Jaipur}, \orgaddress{\country{India}}}
+\abstract{Steel strip inspection requires finding defects that make up a miniscule portion of the image. We introduce MSBA-Net v3, a U-Net-like network on top of an ImageNet-pretrained ResNet-34 encoder with multi-scale feature preservation (MSFP) blocks, context aggregation (CA) modules, a width head that predicts the distance of each pixel to the defect border, and zero-initialised residual gates on all modules, starting off training from a vanilla U-Net. The architecture stems from our experiments with a base variant that has a boundary stream instead of the width head. Trained from scratch and evaluated with six baselines and one protocol (multiple seeds, held-out test sets, Holm-corrected paired $t$-tests, synthetic benchmark, NEU-Seg, and KolektorSDD2), the base variant achieves $80.31 \pm 0.17\%$ mIoU on NEU-Seg, significantly above U-Net variants and on par with DeepLabv3+ and HRNet-W18; the boundary loss does not bring any measurable advantage, and the architecture robustness to degradations comes from the augmentation and not the architecture. With an ImageNet-pretrained encoder and evaluated by defect sizes with a U-Net with the same encoder, the modules improve small and thin defects but not the large ones. MSBA-Net v3 selected on the validation set beats the same-encoder U-Net on all three real datasets (NEU-Seg $83.72 \pm 0.10\%$ vs.\ $82.33 \pm 0.22\%$, significant and $+0.84$\,pp without rotated train--test copies; KolektorSDD2 $53.66 \pm 5.68\%$ vs.\ $52.55 \pm 2.58\%$ and Severstal $45.88 \pm 4.72\%$ vs.\ $45.08 \pm 4.20\%$, not significant), finds the large defects, and surpasses the 82.15\% achieved by PGA-Net on the NEU-Seg test split.}
+\keywords{Context aggregation, composite loss, deep learning, industrial defect segmentation, low-contrast defect detection, multi-scale feature preservation, steel surface inspection, width-aware learning}
+\maketitle
+\section{Introduction}
+\label{sec:introduction}
+Automatic optical inspection is used in the high-speed manufacturing processes and steel strip production is one of the most challenging applications thereof \cite{survey2020}. The typical defects of hot-rolled strip are rolled-in scale, patches, crazing, pitted surfaces, inclusions, and scratches \cite{song2013neu}. Undetected defects may compromise the quality of the downstream products, and thresholding, edge, and texture-based methods are vulnerable to the dense mist, cooling water, uneven illumination, noise, and vibrations of the real production lines \cite{survey2020}.
+
+The networks learn the features directly from the images and have advanced the inspection considerably \cite{li2024ef2net, survey2020}, yet three challenges remain for strip steel. First, tiny defects such as hairline cracks are difficult to detect \cite{zhang2024gnapsc}, and the pooling and strided convolutions in the backbone remove the detailed information near object borders \cite{chen2018deeplabv3plus}. Second, many defects in rolled steel have low contrast with the surrounding surface, which makes thresholding inadequate \cite{survey2020}, and recent crack and pothole segmentation networks incorporate edge branches, boundary priors, or boundary losses to sharpen the predicted borders \cite{alghamdi2024potholebaf, wang2025bahrnet}. Third, the sensor noise, defocus due to strip flutter, and dimmed lighting degrade the images on the production lines.
+
+MSBA-Net tackles the first challenge with the multi-scale encoder block and context modules at the deepest scales while preserving the full-resolution decoder path and the second with the auxiliary stream, predicting in the base version defect boundaries and, in the final version v3, the distance of each pixel to the defect border; we study the third one with the simulation of degradations.
+
+\textbf{Contributions.} (1) MSBA-Net v3, a segmentation network on top of an ImageNet-pretrained ResNet-34 encoder with multi-scale feature preservation (MSFP) blocks, four parallel paths (a $1 \times 1$ branch and three dilated $3 \times 3$ branches, $r \in \{1, 2, 4\}$), and context aggregation (CA) modules at $1/8$ and $1/16$ resolution, in which a width head trained on a distance map derived from the mask substitutes the boundary stream and every module is activated via a zero-initialised residual gate; selected on the validation set from five variants, two of which did not bring any advantage, it outperforms a U-Net with the same encoder on all three real datasets and finds the large defects. (2) Size analysis that shows the advantage of the modules over the same-encoder U-Net in the detection of small and thin defects, but the disadvantage of the large defects of KolektorSDD2, motivating v3. (3) Controlled comparison with multiple seeds, held-out test sets, three real datasets (NEU-Seg, KolektorSDD2, Severstal), paired tests with Holm correction, size, operations, and latency on one machine, and placement among 7 NEU-Seg published results. (4) Development evidence for the base version, trained from scratch: comparisons with six baselines (U-Net, U-Net++, Attention U-Net, DeepLabv3+, HRNet-W18, SegFormer-B1) on a synthetic benchmark, NEU-Seg, and KolektorSDD2, multi-seed ablations with negative findings, and a degradation-augmentation experiment distinguishing between the architecture and the data robustness.
+
+\section{Related Work}
+\label{sec:related_work}
+\textbf{Steel surface defect detection.} Inspection of rolled steel moved from handcrafted texture descriptors to deep convolutional networks \cite{survey2020}. The NEU surface defect database \cite{song2013neu} stimulated research on convolutional models, and recent approaches fuse features at several scales, like the pyramid feature fusion of PGA-Net \cite{dong2023pganet} and the enhanced feature fusion of EF$^2$Net \cite{li2024ef2net}.
+
+\textbf{Multi-scale features.} DeepLab \cite{chen2018deeplabv3plus} extends the receptive field of a network with atrous spatial pyramid pooling, and UNet++ \cite{zhou2019unetplusplus} re-designs the skip pathways with dense nested blocks. Anomaly detection benchmarks such as MVTec AD 2 \cite{hecklerkram2025mvtecad2} and ISP-AD \cite{krassnig2025ispad} include extremely small and weakly contrasted defects on various or structured surfaces.
+
+\textbf{Boundary-aware segmentation.} In the medical imaging, a boundary loss improves the segmentation of small and unbalanced structures \cite{kervadec2021boundary}. For the cracks, MixSegNet \cite{zhou2024mixsegnet} combines CNN and transformer backbones, Zhang et al.\ \cite{zhang2024gnapsc} use groupwise normalization attention and shifting convolution for tiny cracks, and CrackFormer \cite{wang2025bahrnet} includes an edge branch, high-resolution decoder, and boundary loss to SegFormer; PotholeBAF-Net \cite{alghamdi2024potholebaf} fuses the boundary features to segment pavement distress. For the steel, DMS-UNet \cite{liu2026dmsunet} uses a dual-branch edge-aware design, DAMF-Net \cite{liu2024damfnet} incorporates dynamic receptive-field enhancement, and ESCMNet \cite{yao2024fewshot} utilises edge-guided semantic cross-matching for few-shot segmentation.
+
+\section{Proposed Method: MSBA-Net}
+\label{sec:methodology}
+
+\subsection{Overall Architecture}
+MSBA-Net is named after multi-scale and boundary-aware because the network combines multi-scale encoder blocks with an auxiliary stream, predicting in the base version the defect boundaries and in v3 the distance of each pixel to the defect border. It was developed in two steps. The base version is a U-Net-like network trained from scratch: a grayscale input $\mathbf{X} \in \mathbb{R}^{1 \times H \times W}$ ($256 \times 256$) goes through a four-stage encoder ($C \in \{32, 64, 128, 256\}$) with an MSFP block , 512-channel bottleneck at $16 \times 16$ resolution and four-stage decoder with skip connections; CA modules  refine the stage-4 encoder feature $\mathbf{E}_4$ and the bottleneck feature, and a boundary stream  activates the last decoder stage. Our experiments with this version  resulted in the proposed MSBA-Net v3 (Fig.~\ref{fig:v3}), which uses the pretrained encoder, a width head instead of the boundary stream, and activates every module from the zero residual gate.
+
+\subsection{Multi-Scale Feature Preservation (MSFP) Block}
+\label{sec:msfp_module}
+The MSFP block preserves fine structures from being diluted in the encoder. Given an input $\mathbf{F}_{\text{in}} \in \mathbb{R}^{C \times H' \times W'}$, four parallel branches, each a convolution followed by batch normalization~\cite{ioffe2015batchnorm} and ReLU with $C/4$ output channels, compute
+\begin{equation}
+  \mathbf{B}_0 = \operatorname{Conv}_{1 \times 1}(\mathbf{F}_{\text{in}}), \qquad \mathbf{B}_k = \operatorname{Conv}_{3 \times 3}^{d = r_k}(\mathbf{F}_{\text{in}}), \quad r_k \in \{1, 2, 4\}, \ k = 1, 2, 3. \label{eq:msfp_branches}
+\end{equation}
+The pointwise branch preserves the local intensity, and the dilated branches get context at three scales without resolution loss~\cite{yu2016dilated}. The output is concatenated, fused, and added to the input:
+\begin{equation}
+  \mathbf{F}_{\text{out}} = \mathbf{F}_{\text{in}} + \operatorname{ReLU}\big(\operatorname{BN}(\operatorname{Conv}_{1 \times 1}([\mathbf{B}_0 \,\|\, \mathbf{B}_1 \,\|\, \mathbf{B}_2 \,\|\, \mathbf{B}_3]))\big), \label{eq:msfp_residual}
+\end{equation}
+where $[\cdot \,\|\, \cdot]$ denotes channel concatenation and BN batch normalization; the residual shortcut facilitates the gradient propagation~\cite{he2016resnet}.
+
+\subsection{Context Aggregation (CA)}
+\label{sec:ca_module}
+The MSFP blocks have access to the context only up to dilation 4 within each stage, which is insufficient for large defect regions  in real images. The CA module refines a feature map $\mathbf{F}$ via five branches of $C'$ channels each: $1 \times 1$ convolution $\mathbf{P}_0$, three $3 \times 3$ convolutions $\mathbf{P}_r$ with dilation $r \in \{2, 4, 8\}$, and image-level branch $\mathbf{P}_{\text{img}}$~\cite{chen2017deeplabv3} (global average pooling, $1 \times 1$ convolution, and broadcasting to the input size), followed by batch normalization and ReLU:
+\begin{equation}
+  \operatorname{CA}(\mathbf{F}) = \mathbf{F} + \operatorname{ReLU}\big(\operatorname{BN}(\operatorname{Conv}_{1 \times 1}([\mathbf{P}_0 \,\|\, \mathbf{P}_2 \,\|\, \mathbf{P}_4 \,\|\, \mathbf{P}_8 \,\|\, \mathbf{P}_{\text{img}}]))\big). \label{eq:ca}
+\end{equation}
+In MSBA-Net, the CA is applied to $\mathbf{E}_4$ ($C' = 64$) before its skip connection and pooling, and to the bottleneck ($C' = 128$), where the rate-8 and image-level branches span the entire $16 \times 16$ map. It is based on the atrous spatial pyramid pooling of DeepLab \cite{chen2018deeplabv3plus}, yet used in the network that preserves the full-resolution decoder; it adds 2.79\,M parameters (11.44\,M total).
+
+\subsection{Boundary Stream of the Base Version}
+\label{sec:base_boundary}
+In the base version, the Boundary-Aware Stream (BAS) aggregates the encoder features $\mathbf{E}_3$, $\mathbf{E}_2$, and $\mathbf{E}_1$ via two upsamplings (a $2 \times 2$ transposed convolution with stride 2, and two $3 \times 3$ convolutions with batch normalization and LeakyReLU) to $\mathbf{S}_1 \in \mathbb{R}^{32 \times 256 \times 256}$, from which a $1 \times 1$ convolution predicts the boundary map $\hat{\mathbf{Y}}_{\text{bound}}$. Then, the Boundary-Guided Feature Fusion (BGFF) gates the decoder features $\mathbf{D}_1$ with
+\begin{equation}
+  \mathbf{G} = \sigma\big(\operatorname{BN}(\operatorname{Conv}_{1 \times 1}(\mathbf{S}_1))\big), \qquad \mathbf{F}_{\text{enh}} = \mathbf{D}_1 + \mathbf{D}_1 \odot \mathbf{G}, \label{eq:bgff}
+\end{equation}
+followed by $3 \times 3$ convolution with batch normalization and LeakyReLU, and $1 \times 1$ convolution to predict the mask $\hat{\mathbf{Y}}_{\text{mask}}$. The boundary target is $\mathbf{Y}_{\text{bound}} = (\mathbf{Y} \oplus^2 \mathbf{K}_3) \setminus (\mathbf{Y} \ominus \mathbf{K}_3)$ (morphological band with dilation $\oplus$, erosion $\ominus$, and the 4-connected $3 \times 3$ cross $\mathbf{K}_3$), and the boundary loss $\mathcal{L}_{\text{bound}}$ is the sum of a BCE and a Dice term~\cite{milletari2016vnet} between $\hat{\mathbf{Y}}_{\text{bound}}$ and $\mathbf{Y}_{\text{bound}}$.
+
+\subsection{Loss Function}
+\label{sec:loss_formulation}
+The defect pixels make up only about 1.3\% of the synthetic training image, so MSBA-Net is trained with the composite loss:
+\begin{equation}
+  \mathcal{L}_{\text{total}} = \mathcal{L}_{\text{BCE}} + \lambda_{\text{dice}}\mathcal{L}_{\text{Dice}} + \lambda_{\text{focal}}\mathcal{L}_{\text{Focal}} + \lambda_{\text{bound}}\mathcal{L}_{\text{bound}},
+  \label{eq:total_loss}
+\end{equation}
+with $\lambda_{\text{dice}} = 1.0$, $\lambda_{\text{focal}} = 0.5$, and $\lambda_{\text{bound}} = 0.4$. The first three terms measure the difference between the mask prediction $\hat{\mathbf{Y}}_{\text{mask}}$ and the ground truth $\mathbf{Y} \in \{0, 1\}^{H \times W}$ over $N$ pixels, with $p_i = \sigma(\hat{y}_i)$:
+\begin{align}
+  \mathcal{L}_{\text{BCE}} &= -\tfrac{1}{N}\textstyle\sum_{i} \big[y_i \log p_i + (1 - y_i)\log(1 - p_i)\big], \label{eq:bce} \\
+  \mathcal{L}_{\text{Dice}} &= 1 - \frac{2\sum_{i} p_i y_i + \epsilon}{\sum_{i} p_i + \sum_{i} y_i + \epsilon}, \label{eq:dice} \\
+  \mathcal{L}_{\text{Focal}} &= -\tfrac{1}{N}\textstyle\sum_{i} \alpha_{t,i} (1 - p_{t,i})^{\gamma} \log p_{t,i}, \label{eq:focal}
+\end{align}
+where $p_{t,i} = y_i p_i + (1 - y_i)(1 - p_i)$, $\alpha_{t,i} = \alpha y_i + (1 - \alpha)(1 - y_i)$, $\gamma = 2$, $\alpha = 0.75$, and $\epsilon = 1$. The Dice term~\cite{milletari2016vnet} balances the sparsity of the foreground, and the focal term~\cite{lin2017focal} reduces weights of correctly classified background pixels.
+
+\subsection{Proposed Network: MSBA-Net v3}
+\label{sec:v3}
+The analysis by defect size shows that the modules above improve recognition of small and thin defects, but miss the large ones, and the ablations show that the boundary loss  is unnecessary. MSBA-Net v3 preserves the pretrained encoder, MSFP, CA, the decoder, and the training, and modifies two components. First, the width head replaces BAS, BGFF, and the boundary loss. For every pixel, the width target counts the number of erosions of the mask surviving at this pixel,
+\begin{equation}
+W = \sum_{k=0}^{K} \big(Y \ominus^{k} B_3\big) \;\in \{0, \dots, K + 1\},
+\label{eq:width}
+\end{equation}
+where $\ominus^{k}$ is $k$-fold erosion with the $3 \times 3$ square $B_3$ ($\ominus^{0}$ is identity) and $K = 24$. $W$ is the chessboard distance~\cite{rosenfeld1966sequential} of a defect pixel to the background (1 on the outermost defect pixels, 0 on the background), and thus it represents the boundary and the local half-width of the defect. This target is computed from the mask during training, with no additional label required. The $1 \times 1$ convolution applied to $\mathbf{D}_1$ predicts $\hat{W}$, trained with binary cross-entropy against $W / (K + 1)$ and weight $0.4$, the previous $\lambda_{\text{bound}}$; the head is not used during inference. Second, every MSFP and CA module receives an input through a scalar gate, which is zero at the start of training, like in ReZero \cite{bachlechner2020rezero}:
+\begin{equation}
+\mathbf{F}_{\text{out}} = \mathbf{F}_{\text{in}} + \gamma\, f(\mathbf{F}_{\text{in}}), \qquad \gamma = 0 \text{ at initialisation},
+\label{eq:gate}
+\end{equation}
+where the function $f$ represents the residual branch of Eq.~(\ref{eq:msfp_residual}) or~(\ref{eq:ca}). Thus, training starts from the plain pretrained U-Net, and each module is utilized until it decreases the training loss. Distance maps have previously been used as auxiliary regression targets for segmentation \cite{audebert2019distance}; in the current paper, the width target provides the information about the size of each defect. The variant has 9.97\,M parameters, 11.03 GMACs, and the latency of 6.30\,ms; Figure~\ref{fig:v3} shows it.
+
+\begin{figure*}[!t]
+\centering
+\resizebox{0.86\textwidth}{!}{\input{fig_v3.tex}}
+\caption{MSBA-Net v3 (tensor sizes for a $256 \times 256$ input). The encoder uses the ImageNet-pretrained ResNet-34 stages and a full-resolution first stage; every MSFP and CA module enters through a scalar gate $\gamma$ that is zero at the start of training (inset, Eq.~(\ref{eq:gate})). The dashed width head predicts the width map $\hat{W}$ and is trained against the width target $W$ computed from the mask (Eq.~(\ref{eq:width})); it is used only during training. The boundary stream, BGFF, and the boundary loss  of the base version are removed.}
+\label{fig:v3}
+\end{figure*}
+
+\section{Experiments}
+\label{sec:experimental_results}
+The results of comparison of the base version with six baselines are described first; then we add the pretrained encoder and the published results, analyze the results by defect size, and describe the evaluation of MSBA-Net v3. The efficiency and robustness experiments for the base version follow.
+
+\subsection{Datasets and Protocol}
+\label{sec:dataset_protocol}
+\textbf{Synthetic benchmark.} A procedural generator generates six defect types modeled after NEU classes, namely crazing (Cr), inclusions (In), patches (Pa), pitted surfaces (PS), rolled-in scale (RS), and scratches (Sc), on simulated rolling texture, in grayscale at $256 \times 256$ pixels (random-walk cracks, irregular patches, straight strokes, elliptical dips, and speckle). For every training seed $s$, we generate a fixed training set of 700 nominal patches (generator seed $s$) and a fixed validation set of 150 nominal patches (seed $s+1000$); all models trained with seed $s$ see exactly the same patches. For testing, we generate five additional sets of 150 patches each, one per condition (nominal; tiny defects, $<1\%$ of the area; low contrast, $s = 0.45$; Gaussian blur, radius 2.5; sensor noise, $\sigma = 18$), generated once from a separate seed (5000), that has never been seen during training or model selection. The degradations (low contrast, Gaussian blur, and sensor noise) are introduced only at test time.
+
+\textbf{NEU-Seg.} For real data, we use NEU-Seg \cite{dong2023pganet}, the pixel-level annotated part of the NEU surface defect database with three defect classes (inclusion, patches, scratches) plus background, in grayscale at $256 \times 256$ pixels. We hold out a fixed 10\% of the official training split for validation (3267 training and 363 validation images, the same for every run) and report results on the official test split (840 images). During training, we use random horizontal and vertical flips. All networks predict the four-class output, with the loss as the multi-class analogue of Eq.~\eqref{eq:total_loss} (cross-entropy, mean Dice, and $0.5\times$ focal loss, plus $0.4\times$ the BCE + Dice boundary loss on the binary defect boundary for MSBA-Net). The official split is not free of overlap. We compared every test image with every official training image under the eight rotations and flips: 809 of the 840 test images match a training image (Pearson correlation $\ge 0.95$), 807 of them after a rotation by 90, 180, or 270 degrees. The scores on the official split, ours and those of other authors, may therefore be higher than on unseen surfaces. We keep the official split so that the results can be compared with published ones, and repeat the main comparison on a split that keeps all rotations of an image  in one part.
+
+\textbf{KolektorSDD2.} As the second real dataset, we use KolektorSDD2 \cite{bozic2021mixed} (CC BY-NC-SA 4.0): 3335 grayscale surface images of industrial production items (about $230 \times 630$ pixels) with pixel-level defect masks, 356 of them defective (scratches, spots, and other surface imperfections). We keep the official test split (1004 images, 110 defective) and hold out a fixed 10\% of the training split for validation (2098 training and 233 validation images, 26 of them defective). The images are padded to $256 \times 672$ without resizing, and the padding is excluded from all metrics. During training, we use the binary loss and settings of the synthetic benchmark with random flips, 40 epochs, and seeds 42, 100, and 2026; U-Net++, which consumes more GPU memory than can be allocated at batch size 16, concatenates the gradients of two half-batches. Besides pooled IoU and Dice, we report small-defect recall, image-level detection, and false alarms (Table~\ref{tab:ksdd2}); a defect counts as detected when at least half of its pixels are detected.
+
+\textbf{Baselines.} U-Net \cite{ronneberger2015unet}, U-Net++ \cite{zhou2019unetplusplus}, and Attention U-Net \cite{oktay2018attention} use the same ConvBlock, depth, and channel widths as MSBA-Net ($C = 32, \dots, 512$). DeepLabv3+ \cite{chen2018deeplabv3plus} uses a ResNet-50 backbone with output stride 16, ASPP rates $\{6, 12, 18\}$, and the standard decoder. HRNet-W18 \cite{wang2021hrnet} uses the architecture of HRNetV2 (four parallel branches of width 18, 36, 72, and 144, with the HRNetV2 head), and SegFormer-B1 \cite{xie2021segformer} uses the MiT-B1 encoder with the all-MLP decoder; both networks predict at a quarter of the input resolution, as DeepLabv3+ does, and were implemented according to the published designs (9.63\,M and 13.67\,M parameters). No model is pretrained. We did not implement steel-specific models such as PGA-Net \cite{dong2023pganet} or DMS-UNet \cite{liu2026dmsunet}, for which we have no reference code. The baselines are trained with the same region loss as MSBA-Net (BCE, Dice, and focal terms); the boundary term is specific to models with the boundary head.
+
+\textbf{Training and metrics.} Every model is trained with AdamW~\cite{loshchilov2019adamw} (learning rate $10^{-3}$, weight decay $10^{-4}$), cosine annealing~\cite{loshchilov2017sgdr}, and mini-batches of 16, in bf16 mixed precision~\cite{micikevicius2018mixed}, for 40 epochs on the synthetic data and 30 epochs on NEU-Seg. At the end of every epoch we evaluate the network on the validation set and save the checkpoint with the best validation score; the test sets are evaluated only once on this checkpoint. The runs on the synthetic data use seeds 42, 100, 2026, 7, and 123; the runs on NEU-Seg use the first three (the pretrained models use all five). On the synthetic data, we report the foreground IoU and Dice pooled over all pixels of a test set (background excluded). On NEU-Seg, mIoU and mDice are averaged over the three defect classes, with each measured from the confusion matrix of the whole test set~\cite{everingham2010pascal}. The results are reported as the mean $\pm$ sample standard deviation over seeds. We compare MSBA-Net with each baseline via a paired $t$-test over seeds and correct the six $p$-values of each condition with the Holm method~\cite{holm1979simple}. The differences are given in percentage points (pp).
+
+\textbf{Model development.} CA was added after the first evaluation round, in which the network without CA (Arch-4 in Table~\ref{tab:ablation}) was 1.1--1.8\,pp behind the three quarter-resolution baselines on NEU-Seg. We have compared four context designs only on the NEU-Seg validation split (mean validation mIoU over seeds 42 and 100): one CA module on the bottleneck (78.30\%), CA on the bottleneck and on $\mathbf{E}_4$ (78.58\%), two stacked bottleneck modules (78.51\%), and two transformer blocks~\cite{vaswani2017attention} on the bottleneck (77.32\%, seed 42 only), against 77.31\% without CA. We chose the second design and evaluated it once on the test sets; all four variants are in the code repository.
+
+\subsection{Results on the Synthetic Benchmark}
+\label{sec:comparative_evaluation}
+Table~\ref{tab:benchmark} provides the test results under all five conditions; paired differences are provided with Holm-corrected p-values over the six baselines. Two observations are worth noticing. First, the nominal task is saturated: U-Net, U-Net++, Attention U-Net, and MSBA-Net all achieve the IoU exceeding 99.5\% and MSBA-Net's lead of 0.22--0.26\,pp is not statistically significant ($p_{\text{Holm}} \ge 0.098$). Hence, the synthetic benchmark cannot rank these models on nominal images. Second, on tiny defects, MSBA-Net has the highest mean ($98.52 \pm 0.22\%$) and the lowest spread among the U-Net-type models; it is significantly better than U-Net ($+0.99$\,pp, $p_{\text{Holm}} = 0.017$) and Attention U-Net ($+0.97$\,pp, $p_{\text{Holm}} = 0.004$), but not than U-Net++ ($+0.53$\,pp, $p_{\text{Holm}} = 0.074$).
+
+\begin{table*}[!t]
+\centering
+\setlength{\tabcolsep}{3pt}
+\fontsize{7pt}{8.6pt}\selectfont
+\caption{Synthetic test results (\%), mean $\pm$ sample standard deviation over five seeds. IoU and Dice of the defect class, pooled over the 150 test images of each condition. Best mean in bold. GMACs and latency (ms) for one $256 \times 256$  image.}
+\label{tab:benchmark}
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}lcccccccccc@{}}
+\toprule
+& & & & \multicolumn{2}{c}{\textbf{Nominal}} & \multicolumn{2}{c}{\textbf{Tiny defects}} & \textbf{Low contrast} & \textbf{Blur} & \textbf{Noise} \\
+\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+\textbf{Model} & \textbf{Params (M)} & \textbf{GMACs} & \textbf{ms} & \textbf{IoU} & \textbf{Dice} & \textbf{IoU} & \textbf{Dice} & \textbf{IoU} & \textbf{IoU} & \textbf{IoU} \\
+\midrule
+U-Net \cite{ronneberger2015unet} & 7.76 & 12.03 & 2.21 & 99.57 $\pm$ 0.19 & 99.79 $\pm$ 0.09 & 97.54 $\pm$ 0.48 & 98.75 $\pm$ 0.25 & 50.12 $\pm$ 10.58 & 36.32 $\pm$ 5.42 & 5.08 $\pm$ 1.31 \\
+U-Net++ \cite{zhou2019unetplusplus} & 9.16 & 34.45 & 6.97 & 99.59 $\pm$ 0.30 & 99.80 $\pm$ 0.15 & 98.00 $\pm$ 0.51 & 98.99 $\pm$ 0.26 & 52.34 $\pm$ 4.62 & 40.66 $\pm$ 4.28 & 4.09 $\pm$ 2.82 \\
+Attention U-Net \cite{oktay2018attention} & 7.85 & 12.30 & 2.71 & 99.56 $\pm$ 0.19 & 99.78 $\pm$ 0.10 & 97.56 $\pm$ 0.44 & 98.76 $\pm$ 0.23 & 52.00 $\pm$ 3.81 & 41.72 $\pm$ 5.05 & 3.81 $\pm$ 0.66 \\
+DeepLabv3+ \cite{chen2018deeplabv3plus} & 40.34 & 17.18 & 5.30 & 66.46 $\pm$ 0.11 & 79.85 $\pm$ 0.08 & 78.58 $\pm$ 0.41 & 88.00 $\pm$ 0.26 & 41.88 $\pm$ 2.94 & 37.83 $\pm$ 3.31 & \textbf{18.36} $\pm$ 8.22 \\
+HRNet-W18 \cite{wang2021hrnet} & 9.63 & 4.57 & 22.66 & 68.75 $\pm$ 0.12 & 81.48 $\pm$ 0.09 & 82.22 $\pm$ 0.17 & 90.24 $\pm$ 0.10 & \textbf{52.57} $\pm$ 6.54 & \textbf{45.93} $\pm$ 4.31 & 14.37 $\pm$ 8.97 \\
+SegFormer-B1 \cite{xie2021segformer} & 13.67 & 3.27 & 4.64 & 57.11 $\pm$ 7.87 & 72.44 $\pm$ 6.38 & 67.38 $\pm$ 5.49 & 80.41 $\pm$ 3.87 & 38.74 $\pm$ 9.37 & 42.73 $\pm$ 6.31 & 12.36 $\pm$ 7.74 \\
+MSBA-Net, base (ours) & 11.44 & 19.85 & 5.51 & \textbf{99.81} $\pm$ 0.03 & \textbf{99.91} $\pm$ 0.01 & \textbf{98.52} $\pm$ 0.22 & \textbf{99.26} $\pm$ 0.11 & 51.18 $\pm$ 6.36 & 30.16 $\pm$ 4.99 & 3.73 $\pm$ 1.11 \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+The three models that predict at a quarter of the input resolution, DeepLabv3+, HRNet-W18, and SegFormer-B1, achieve the much lower score on the synthetic data (57--69\% nominal IoU). Per class, DeepLabv3+ and HRNet-W18 achieve about 99\% on patches but only 35--39\% on rolled-in scale and 54--71\% on pitted surfaces, because their masks contain the single-pixel speckle that is merged by the bilinear upsampling to solid blobs. On NEU-Seg, with large contiguous defects, these models are  significantly stronger; hence, the synthetic benchmark favors the full-resolution decoders, and its nominal scores are not a general ranking.
+
+Per class (nominal test set, 25 images per class), the crazing, with thin branching cracks, is the hardest class for all models; MSBA-Net achieves the highest crazing IoU (98.81\% against 98.12--98.54\% for the U-Net variants), and all other classes have IoU higher than 99\% for the U-Net-type models.
+
+\subsection{Results on NEU-Seg}
+\label{sec:neu}
+Table~\ref{tab:neu} provides the NEU-Seg test results. MSBA-Net achieves $80.31 \pm 0.17\%$ mIoU. It is better than U-Net, U-Net++, and Attention U-Net by 2.67, 2.50, and 2.73\,pp and than SegFormer-B1 by 0.32\,pp, all statistically significant ($p_{\text{Holm}} \le 0.012$). Against DeepLabv3+ ($+0.42$\,pp) and HRNet-W18 ($-0.33$\,pp), differences are not statistically significant ($p_{\text{Holm}} = 0.081$ and 0.081), and thus MSBA-Net, DeepLabv3+, and HRNet-W18 form the best group on these data. Without CA, the network achieves $78.81 \pm 0.15\%$ (Table~\ref{tab:neu}); the CA modules provide 1.51\,pp (statistically significant paired $p = 0.004$), spread over all three classes (1.43--1.64\,pp). The spread across seeds is small (standard deviation $\le 0.18$\,pp).
+
+\begin{table*}[!t]
+\centering
+\setlength{\tabcolsep}{3pt}
+\fontsize{7.5pt}{9.5pt}\selectfont
+\caption{NEU-Seg test results (\%), mean $\pm$ sample standard deviation over three seeds; mIoU and mDice over the three defect classes, per-class IoU as mean.}
+\label{tab:neu}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lccccc@{}}
+\toprule
+\textbf{Model} & \textbf{mIoU} & \textbf{mDice} & \textbf{IoU In} & \textbf{IoU Pa} & \textbf{IoU Sc} \\
+\midrule
+U-Net \cite{ronneberger2015unet} & 77.65 $\pm$ 0.14 & 87.31 $\pm$ 0.09 & 70.54 & 84.12 & 78.29 \\
+U-Net++ \cite{zhou2019unetplusplus} & 77.82 $\pm$ 0.13 & 87.41 $\pm$ 0.09 & 70.68 & 84.20 & 78.57 \\
+Attention U-Net \cite{oktay2018attention} & 77.58 $\pm$ 0.07 & 87.26 $\pm$ 0.04 & 70.34 & 83.95 & 78.47 \\
+DeepLabv3+ \cite{chen2018deeplabv3plus} & 79.90 $\pm$ 0.03 & 88.72 $\pm$ 0.03 & 72.87 & 86.22 & 80.60 \\
+HRNet-W18 \cite{wang2021hrnet} & \textbf{80.64} $\pm$ 0.12 & \textbf{89.19} $\pm$ 0.07 & \textbf{73.93} & \textbf{86.80} & \textbf{81.19} \\
+SegFormer-B1 \cite{xie2021segformer} & 79.99 $\pm$ 0.18 & 88.80 $\pm$ 0.13 & 73.62 & 85.92 & 80.43 \\
+MSBA-Net, base (ours) & 80.31 $\pm$ 0.17 & 88.99 $\pm$ 0.11 & 73.68 & 86.26 & 81.00 \\
+\quad without CA & 78.81 $\pm$ 0.15 & 88.05 $\pm$ 0.09 & 72.25 & 84.81 & 79.37 \\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+The results reported by other authors are discussed later. All our models achieved their best validation score in epoch 28--30 of 30; a longer schedule would likely improve all scores.
+
+\subsection{Results on KolektorSDD2}
+\label{sec:ksdd2}
+Table~\ref{tab:ksdd2} provides the KolektorSDD2 results. All models are between 34.16\% and 39.74\% IoU, and with three seeds none of the differences of MSBA-Net to the six baselines is statistically significant ($p_{\text{Holm}} = 1.00$ for all). U-Net is the strongest model on these data: it achieves the highest IoU ($39.74 \pm 1.11\%$, $-2.51$\,pp for MSBA-Net) and detects the most small defects (65.6\% against 46.7\% for MSBA-Net). CA does not help here: without it, the network achieves $38.10 \pm 2.11\%$ ($-0.87$\,pp with CA, $p = 0.575$). HRNet-W18 detects the least small defects, and SegFormer-B1 trades off the highest image-level detection for frequent false alarms. The results vary significantly between seeds (standard deviation up to 2.62\,pp IoU and 18.4\,pp small-defect recall): the validation split contains only 26 defective images, and several runs collapsed temporarily (validation IoU near zero for some epochs) before recovering. Even a re-run of DeepLabv3+ with the same seed and config achieved 38.25\% instead of 36.11\% IoU (randomized operations in GPU kernels); the table shows the original results.
+
+\begin{table*}[!t]
+\centering
+\setlength{\tabcolsep}{2pt}
+\fontsize{7.5pt}{9.5pt}\selectfont
+\caption{KolektorSDD2 test results (\%), mean $\pm$ sample standard deviation over three seeds. Small: share of the 30 test defects of at most 1024 pixels that are found; Images: defective test images with at least one predicted defect pixel; False al.: defect-free test images with at least one predicted defect pixel (lower is better). Best mean in bold.}
+\label{tab:ksdd2}
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Model} & \textbf{IoU} & \textbf{Dice} & \textbf{Small} & \textbf{Images} & \textbf{False al.} \\
+\midrule
+U-Net \cite{ronneberger2015unet} & \textbf{39.74} $\pm$ 1.11 & \textbf{56.87} $\pm$ 1.14 & \textbf{65.56} $\pm$ 1.92 & 80.91 $\pm$ 2.41 & 2.76 $\pm$ 1.59 \\
+U-Net++ \cite{zhou2019unetplusplus} & 34.16 $\pm$ 1.71 & 50.91 $\pm$ 1.90 & 45.56 $\pm$ 9.62 & 71.82 $\pm$ 12.03 & 3.77 $\pm$ 5.17 \\
+Attention U-Net \cite{oktay2018attention} & 37.81 $\pm$ 1.21 & 54.87 $\pm$ 1.28 & 51.11 $\pm$ 8.39 & 76.97 $\pm$ 3.19 & 1.19 $\pm$ 0.74 \\
+DeepLabv3+ \cite{chen2018deeplabv3plus} & 36.94 $\pm$ 0.72 & 53.94 $\pm$ 0.78 & 43.33 $\pm$ 10.00 & 72.42 $\pm$ 6.94 & 1.72 $\pm$ 1.81 \\
+HRNet-W18 \cite{wang2021hrnet} & 36.69 $\pm$ 2.00 & 53.66 $\pm$ 2.15 & 33.33 $\pm$ 3.33 & 61.82 $\pm$ 2.41 & \textbf{0.26} $\pm$ 0.06 \\
+SegFormer-B1 \cite{xie2021segformer} & 36.30 $\pm$ 2.62 & 53.23 $\pm$ 2.83 & 51.11 $\pm$ 6.94 & \textbf{90.61} $\pm$ 1.39 & 19.16 $\pm$ 2.69 \\
+MSBA-Net, base (ours) & 37.24 $\pm$ 1.52 & 54.25 $\pm$ 1.61 & 46.67 $\pm$ 12.02 & 67.88 $\pm$ 3.19 & 0.67 $\pm$ 0.22 \\
+\quad without CA & 38.10 $\pm$ 2.11 & 55.16 $\pm$ 2.22 & 51.11 $\pm$ 18.36 & 73.03 $\pm$ 10.22 & 1.49 $\pm$ 1.21 \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\subsection{Pre-trained Encoder and Citation Results}
+\label{sec:pretrained}
+Published NEU-Seg citation results use pre-trained backbones, whereas all models in the above are trained from scratch. As a comparison to them, we used an ImageNet~\cite{deng2009imagenet} pre-trained ResNet-34 \cite{he2016resnet} (stem and the first three residual stages) instead of the encoder stages of MSBA-Net, keeping the full resolution first stage, MSFP, CA, BAS, and BGFF (10.14\,M parameters, 15.52 GMACs, 6.74\,ms); the grayscale input is converted to RGB, and the pre-trained layers are fine-tuned with ten times smaller learning rate. The configuration was chosen only for the NEU-Seg validation set: first, the encoder and schedule (average of validation mIoU of seeds 42 and 100; ResNet-34, 30 epochs: 80.97\%; ResNet-34, 60 epochs: 82.28\%; ResNet-50, 30 epochs: 80.59\%; ResNet-50, 60 epochs: 82.27\%), and then, for seed 42, the training recipe (reference: 82.06\%; geometric augmentation: 80.64\%; geometric and photometric augmentation: 79.83\%; weight averaging~\cite{polyak1992averaging}: 82.01\%; 100 epochs: 83.13\%; 100 epochs without boundary loss: 82.99\%; 100 epochs, $1.5\times$ scaled up input: 83.30\%). Only the longer schedule helped; the scaled up input was 0.18\,pp better but took about three times more training time, so we decided to stick to $256 \times 256$ input size. The final model is trained for 100 epochs on NEU-Seg, and KolektorSDD2 maintains its 40-epoch protocol. Using 5 seeds, the pre-trained MSBA-Net achieves $84.42 \pm 0.08\%$ mIoU on NEU-Seg (87.80\% including background class), 4.11\,pp better than the net trained from scratch, and $44.29 \pm 2.09\%$ IoU on KolektorSDD2, better than every model trained from scratch (the best is U-Net, 39.74\%), even though the U-Net trained from scratch detects more small defects (65.6\% against 42.7\%). To separate the effect of the modules from the effect of pre-training, we used a U-Net with the same pre-trained encoder, decoder width, and training (9.06\,M parameters), which achieved $82.33 \pm 0.22\%$ on NEU-Seg and $52.55 \pm 2.58\%$ on KolektorSDD2 (small defects recall 43.3\%); the MSBA-Net is 2.09\,pp higher on NEU-Seg (paired $p < 0.001$, significant) and 8.26\,pp lower on KolektorSDD2 (paired $p = 0.008$, significant). Table~\ref{tab:literature} compares the NEU-Seg result to the NEU-Seg mIoU (\%) reported by other authors. Their train/validation/test split, input size, pre-training, and training budget vary, and the papers sometimes do not mention whether the background class is included in the mIoU; therefore, the table is a reference, not a ranking. Using the same official test set and ImageNet pre-trained backbone, PGA-Net reports 82.15\% (2.27\,pp lower than our result), whereas 3 other methods report 85.12--92.34\%.
+
+\begin{table*}[!t]
+\centering
+\setlength{\tabcolsep}{2pt}
+\fontsize{7.5pt}{9.5pt}\selectfont
+\caption{NEU-Seg mIoU (\%) reported by other authors with their protocol (training/validation/test split, input size, pretraining; NR: not reported), and our results (mean $\pm$ sample standard deviation). All values were read in the primary source (abstract, full text, or the author's code page); the protocols are taken from the survey of Zou et al.\ \cite{zou2026survey}. MMPA-Net reports its value as IoU. The settings differ, so the rows are not comparable.}
+\label{tab:literature}
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Method} & \textbf{Year} & \textbf{Split} & \textbf{Input} & \textbf{Pretraining} & \textbf{mIoU} \\
+\midrule
+PGA-Net \cite{dong2023pganet} & 2020 & 3630/--/840 & $192^2$ & ImageNet & 82.15 \\
+FDSNet \cite{zhang2022fdsnet} & 2022 & 6:2:2 & $200^2$ & NR & 78.80 \\
+SPEED \cite{guo2023speed} & 2023 & NR & $448^2$ & NR & 92.34 \\
+MMPA-Net \cite{zuo2023pixel} & 2023 & 3600/--/900 & $224^2$ & ImageNet & 86.62 \\
+DDSNet \cite{yin2024ddsnet} & 2024 & NR & $200^2$ & NR & 85.12 \\
+FPN + LDM augmentation \cite{leinena2024ldm} & 2024 & 2541/1089/840 & $200^2$ & NR & 76.70 \\
+DMS-UNet \cite{liu2026dmsunet} & 2026 & NR & NR & NR & 84.37 \\
+\midrule
+MSBA-Net, from scratch (3 seeds) & -- & 3267/363/840 & $256^2$ & none & 80.31 $\pm$ 0.17 \\
+MSBA-Net, ResNet-34 (5 seeds) & -- & 3267/363/840 & $256^2$ & ImageNet & 84.42 $\pm$ 0.08 \\
+\quad incl.\ background class & & & & & 87.80 $\pm$ 0.07 \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\subsection{When Do the Modules Help? Defect Size}
+\label{sec:size}
+The two same-encoder comparisons provide conflicting evidence: MSBA-Net is superior to the pretrained U-Net on NEU-Seg but inferior on KolektorSDD2. From Table~\ref{tab:size}, it is evident that this difference is due to the size of the defects. In NEU-Seg, the gain is maximal for inclusions ($+3.38$\,pp; median region 482\,px, 12\,px wide) and scratches ($+2.13$\,pp; 649\,px, 8\,px wide) and minimal for the large patches ($+0.76$\,pp, $p < 0.001$; 3445\,px, 46\,px wide). For KolektorSDD2, both networks find the same percentage of defects up to 4096\,px (differences no greater than 4.00\,pp; not significant; there are only 5 defects of less than 256 pixels). MSBA-Net finds only 62.1\% of the 38 defects greater than 4096\,px, as compared with 75.3\% of the U-Net ($p = 0.002$). The pixel precision is not significantly different ($p = 0.151$) whereas the pixel recall is 8.60\,pp lower ($p = 0.011$): MSBA-Net misses parts of the large defects and does not add false positives. Multi-scale blocks, context modules, and boundary gate help in finding small and thin defects, the cases for which they were designed. However, they hinder on the large defects of KolektorSDD2. The benefit of the architecture is therefore not uniform; instead, it depends on the distribution of sizes of defects in the target data.
+
+A third dataset used in addition to the two previous ones was Severstal \cite{severstal2019kaggle} (four defect classes on $256 \times 1600$ steel images; the 12{,}568 labelled training images, with and without defects, split 70/10/20 at random with a fixed seed; training on $256 \times 256$ crops containing a defect where the image has one, 30 epochs; evaluation on the full test images) with the two pretrained networks and five seeds. Here, the two networks have similar performance: MSBA-Net achieves $43.73 \pm 4.36\%$ mIoU over the defect classes against $45.08 \pm 4.20\%$ for the U-Net ($-1.35$\,pp, $p = 0.664$) and mean Kaggle Dice 87.70\% against 85.05\% ($p = 0.360$), and in no size bin is the percentage of found defects significantly different (up to 2.63\,pp; defects of up to 256 pixels: $+2.63$\,pp, $p = 0.585$; larger than 4096\,px: $-0.20$\,pp, $p = 0.890$). The variance across seeds is due mostly to class 2, which has only 69 test regions and which MSBA-Net misses entirely in 3 of 5 seeds and the U-Net in 1. Thus, Severstal does not confirm the gain on small defects and does not show the loss on large defects as KolektorSDD2; the size dependency has been established on NEU-Seg and KolektorSDD2 only.
+
+\begin{table*}[!t]
+\centering
+\setlength{\tabcolsep}{2pt}
+\fontsize{7.5pt}{9.5pt}\selectfont
+\caption{Effect of the MSBA-Net modules by defect size: ImageNet-pretrained MSBA-Net vs.\ a U-Net with the same encoder, decoder widths, and training (5 seeds, mean $\pm$ sample standard deviation, paired $t$-test). NEU-Seg: test IoU per class, with the median area and median width (largest inscribed circle) of the connected defect regions in the test masks. KolektorSDD2 and Severstal: percentage of test defects (connected components) of which at least half the pixels are found, by size; KolektorSDD2 also pixel precision and recall.}
+\label{tab:size}
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}lllccrc@{}}
+\toprule
+\textbf{Dataset} & \textbf{Defects} & \textbf{Metric} & \textbf{MSBA-Net} & \textbf{U-Net} & \textbf{Diff.} & \textbf{$p$} \\
+\midrule
+NEU-Seg & Inclusion (median 482\,px, width 12\,px) & IoU & 78.98 $\pm$ 0.17 & 75.60 $\pm$ 0.26 & $+3.38$ & $<$0.001 \\
+NEU-Seg & Scratches (median 649\,px, width 8\,px) & IoU & 84.90 $\pm$ 0.10 & 82.78 $\pm$ 0.32 & $+2.13$ & $<$0.001 \\
+NEU-Seg & Patches (median 3445\,px, width 46\,px) & IoU & 89.38 $\pm$ 0.10 & 88.62 $\pm$ 0.10 & $+0.76$ & $<$0.001 \\
+\midrule
+KolektorSDD2 & Defects $\le 256$\,px ($n = 5$) & found & 16.00 $\pm$ 21.91 & 20.00 $\pm$ 14.14 & $-4.00$ & 0.749 \\
+KolektorSDD2 & Defects 257--1024\,px ($n = 25$) & found & 48.00 $\pm$ 7.48 & 48.00 $\pm$ 4.90 & $+0.00$ & 1.000 \\
+KolektorSDD2 & Defects 1025--4096\,px ($n = 51$) & found & 72.94 $\pm$ 4.25 & 74.90 $\pm$ 4.68 & $-1.96$ & 0.611 \\
+KolektorSDD2 & Defects $> 4096$\,px ($n = 38$) & found & 62.11 $\pm$ 2.35 & 75.26 $\pm$ 3.00 & $-13.16$ & 0.002 \\
+KolektorSDD2 & All defects & pixel precision & 82.87 $\pm$ 3.56 & 86.37 $\pm$ 1.73 & $-3.50$ & 0.151 \\
+KolektorSDD2 & All defects & pixel recall & 48.78 $\pm$ 2.16 & 57.38 $\pm$ 3.63 & $-8.60$ & 0.011 \\
+\midrule
+Severstal & Defects $\le 256$\,px ($n = 175$) & found & 62.86 $\pm$ 4.18 & 60.23 $\pm$ 7.09 & $+2.63$ & 0.585 \\
+Severstal & Defects 257--1024\,px ($n = 637$) & found & 62.26 $\pm$ 5.04 & 61.57 $\pm$ 4.85 & $+0.69$ & 0.876 \\
+Severstal & Defects 1025--4096\,px ($n = 1403$) & found & 73.04 $\pm$ 3.38 & 75.61 $\pm$ 2.12 & $-2.57$ & 0.263 \\
+Severstal & Defects $> 4096$\,px ($n = 1779$) & found & 84.34 $\pm$ 1.98 & 84.54 $\pm$ 1.24 & $-0.20$ & 0.890 \\
+Severstal & All classes & mIoU & 43.73 $\pm$ 4.36 & 45.08 $\pm$ 4.20 & $-1.35$ & 0.664 \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\subsection{Results of MSBA-Net v3}
+\label{sec:v3res}
+Comparison of five variants was conducted on the validation splits only (Table~\ref{tab:v3select}): the pretrained MSBA-Net, the same network without BGFF, MSBA-Net v3 and two extensions of v3. The first extension combines the outputs of the four MSFP branches with per-pixel weights from a $1 \times 1$ router whose expected dilation is trained to equal the local half-width $W$ at each stage. The second adds, in the last decoder stage, a fusion of the fine full-resolution path and the wide context path weighted by the predicted width. The removal of BGFF alone already raises the KolektorSDD2 validation score above the U-Net score, which supports the conjecture that the boundary gate suppresses large regions. MSBA-Net v3 scores the highest; both extensions score below it and were therefore not kept. We then trained v3 with the 5 seeds and protocols described above (Table~\ref{tab:v3}); its KolektorSDD2 runs with seeds 42 and 100 are those of the selection, whose test results had not been considered before the choice. Unlike the pretrained MSBA-Net, it scores above the U-Net with the same encoder on all three real datasets: by 1.39\,pp on NEU-Seg ($p_{\text{Holm}} < 0.001$), 1.11\,pp on KolektorSDD2 ($p_{\text{Holm}} = 1.000$), and 0.80\,pp on Severstal ($p_{\text{Holm}} = 1.000$); only the difference on NEU-Seg is significant. Compared to the pretrained MSBA-Net, it loses 0.70\,pp on NEU-Seg ($p_{\text{Holm}} = 0.001$) but gains 9.37\,pp on KolektorSDD2 ($p_{\text{Holm}} = 0.014$). It finds 74.2\% of the KolektorSDD2 defects greater than 4096\,px, against 62.1\% for the pretrained MSBA-Net and 75.3\% for the U-Net ($p = 0.587$ against the U-Net). Thus, the loss on large defects disappears. On NEU-Seg, it retains significant gains over the U-Net on every class (inclusions $+1.96$, scratches $+1.36$, patches $+0.85$\,pp; $p \le 0.001$). On KolektorSDD2, v3 shows a strong variation between seeds (standard deviation 5.68\,pp). The latency (6.30\,ms) is between that of the U-Net (3.49\,ms) and that of the pretrained MSBA-Net (6.74\,ms).
+
+\textbf{NEU-Seg without rotated copies.} Since the official NEU-Seg split contains rotated copies, we repeated the comparison between v3 and the U-Net on a scene-level split. We grouped all 4470 images into 1101 scenes by linking images with a correlation of at least 0.95 under the eight rotations and flips, and assigned whole scenes to the training, validation, and test sets with the sizes used before (3267, 363, and 840 images from 825, 93, and 183 scenes). Both networks were trained as before (100 epochs, five seeds) without new tuning. MSBA-Net v3 achieves $78.95 \pm 0.33\%$ mIoU and the U-Net $78.11 \pm 0.33\%$. The difference is $+0.84$\,pp (95\% confidence interval 0.13 to 1.54, paired $p = 0.030$), and v3 is higher for all five seeds; the differences per class are $+0.86$ (inclusions), $+1.37$ (scratches), and $+0.29$\,pp (patches). Some images of different scenes still overlap after a shift: in a search over shifts of up to 50 of the 200 pixels, 129 of the 840 test images share part of their surface with a training or validation image. On the other 711 test images, v3 achieves $78.63 \pm 0.35\%$ and the U-Net $77.61 \pm 0.43\%$ ($+1.02$\,pp, 95\% confidence interval 0.22 to 1.83, paired $p = 0.024$), and v3 is again higher for all five seeds. The advantage of v3 thus remains without the copies, but it is smaller than on the official split ($+1.39$\,pp) and varies more between seeds. Both networks score 4.2--4.8\,pp lower than on the official split; as the test images also differ between the two splits, this drop cannot be attributed to the copies alone.
+
+\begin{table}[!htbp]
+\centering
+\setlength{\tabcolsep}{3pt}
+\fontsize{7.5pt}{9.5pt}\selectfont
+\caption{Selection of MSBA-Net v3 on validation data only: highest validation mIoU on NEU-Seg (seed 42, 60 epochs) and IoU on KolektorSDD2 (mean of seeds 42 and 100), with the difference to the same-encoder U-Net (81.36\% and 64.11\%) in parentheses; score: mean of the two differences. Test data were not used.}
+\label{tab:v3select}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Variant} & \textbf{NEU-Seg val} & \textbf{KolektorSDD2 val} & \textbf{Score} \\
+\midrule
+MSBA-Net, pretrained & 82.06 ($+0.70$) & 63.15 ($-0.97$) & $-0.13$ \\
+\quad without BGFF & -- & 64.73 ($+0.62$) & -- \\
+\textbf{v3}: width head + zero gates & 82.38 ($+1.01$) & 65.72 ($+1.61$) & $+1.31$ \\
+\quad + width-supervised routing & 82.13 ($+0.76$) & 65.17 ($+1.06$) & $+0.91$ \\
+\quad + routing + width-gated fusion & 82.17 ($+0.80$) & 64.49 ($+0.38$) & $+0.59$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table*}[!t]
+\centering
+\setlength{\tabcolsep}{3pt}
+\fontsize{7.5pt}{9.5pt}\selectfont
+\caption{Test results of the three models with the same ImageNet-pretrained ResNet-34 encoder and training (5 seeds, mean $\pm$ sample standard deviation): NEU-Seg mIoU, KolektorSDD2 IoU, Severstal mIoU (\%), with size, operations, and latency for one $256 \times 256$ image. Bottom: mean paired differences in pp, with the p-value Holm-corrected over the three datasets in parentheses.}
+\label{tab:v3}
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Model} & \textbf{Params (M)} & \textbf{GMACs} & \textbf{ms} & \textbf{NEU-Seg} & \textbf{KolektorSDD2} & \textbf{Severstal} \\
+\midrule
+U-Net \cite{ronneberger2015unet}, pretrained & 9.06 & 9.41 & 3.49 & 82.33 $\pm$ 0.22 & 52.55 $\pm$ 2.58 & 45.08 $\pm$ 4.20 \\
+MSBA-Net, pretrained & 10.14 & 15.52 & 6.74 & 84.42 $\pm$ 0.08 & 44.29 $\pm$ 2.09 & 43.73 $\pm$ 4.36 \\
+\textbf{MSBA-Net v3} & 9.97 & 11.03 & 6.30 & 83.72 $\pm$ 0.10 & 53.66 $\pm$ 5.68 & 45.88 $\pm$ 4.72 \\
+\midrule
+v3 $-$ U-Net & & & & $+1.39$ ($<$0.001) & $+1.11$ (1.000) & $+0.80$ (1.000) \\
+v3 $-$ MSBA-Net & & & & $-0.70$ (0.001) & $+9.37$ (0.014) & $+2.15$ (0.590) \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\subsection{Architecture Ablation}
+\label{sec:ablation}
+The upper part of Table~\ref{tab:ablation} provides the modules incrementally, under the protocol of the synthetic benchmark with five seeds. The mean nominal and tiny-defect IoU increase with every module added: on tiny defects from 97.54\% (U-Net) to 98.01\% (+MSFP), 98.19\% (+BAS), and 98.52\% (+BGFF, Arch-4). The individual effects of these modules are not significant with five seeds (MSFP: $+0.47$\,pp, $p = 0.083$; BAS: $+0.18$\,pp, $p = 0.178$; BGFF: $+0.33$\,pp, $p = 0.376$) but the total gain of Arch-4 over U-Net is significant ($+0.98$\,pp, $p = 0.013$). On nominal images, the total gain is $+0.21$\,pp ($p = 0.054$). Adding the CA (Arch-5, the full MSBA-Net) does not affect the synthetic results ($+0.03$, $+0.01$, and $+2.33$\,pp on nominal, tiny-defect, and low-contrast images; $p \ge 0.204$) but it adds 1.51\,pp on NEU-Seg; against U-Net, the total gain is $+0.99$\,pp on tiny defects ($p = 0.008$) and $+0.24$\,pp on nominal images ($p = 0.040$). Under low contrast, the variant without BGFF has the highest mean (55.11\% against 48.85\% of Arch-4; $p = 0.095$, not significant), so BGFF may be detrimental to robustness when the boundary features are weak.
+
+\begin{table*}[!t]
+\centering
+\setlength{\tabcolsep}{2pt}
+\fontsize{7.5pt}{9.5pt}\selectfont
+\caption{Ablations of MSBA-Net: synthetic test IoU (\%), mean $\pm$ sample standard deviation. Top: architecture (five seeds; parameters in parentheses). Bottom: loss terms and boundary-loss weight, trained on Arch-4 (seeds 42, 100, and 2026).}
+\label{tab:ablation}
+\label{tab:loss_ablation}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lccc@{}}
+\toprule
+\textbf{Configuration} & \textbf{Nominal} & \textbf{Tiny defects} & \textbf{Low contrast} \\
+\midrule
+Arch-1: U-Net (7.76\,M) & 99.57 $\pm$ 0.19 & 97.54 $\pm$ 0.48 & 50.12 $\pm$ 10.58 \\
+Arch-2: U-Net + MSFP (8.46\,M) & 99.63 $\pm$ 0.17 & 98.01 $\pm$ 0.42 & 50.01 $\pm$ 3.50 \\
+Arch-3: U-Net + MSFP + BAS (8.64\,M) & 99.71 $\pm$ 0.13 & 98.19 $\pm$ 0.58 & 55.11 $\pm$ 5.08 \\
+Arch-4: + BGFF (8.65\,M) & 99.78 $\pm$ 0.06 & 98.52 $\pm$ 0.21 & 48.85 $\pm$ 3.83 \\
+Arch-5: MSBA-Net, + CA (11.44\,M) & 99.81 $\pm$ 0.03 & 98.52 $\pm$ 0.22 & 51.18 $\pm$ 6.36 \\
+\midrule
+Loss-1: $\mathcal{L}_{\text{BCE}}$ & 99.42 $\pm$ 0.44 & 97.42 $\pm$ 0.49 & 45.79 $\pm$ 1.92 \\
+Loss-2: $\mathcal{L}_{\text{BCE}} + \mathcal{L}_{\text{Dice}}$ & 99.83 $\pm$ 0.02 & 98.72 $\pm$ 0.27 & 47.75 $\pm$ 1.97 \\
+Loss-3: Loss-2 $+ 0.5\,\mathcal{L}_{\text{Focal}}$ & 99.82 $\pm$ 0.05 & 98.75 $\pm$ 0.22 & 49.87 $\pm$ 2.25 \\
+Loss-4: Loss-3 $+ 0.4\,\mathcal{L}_{\text{bound}}$ (default) & 99.77 $\pm$ 0.08 & 98.56 $\pm$ 0.28 & 49.37 $\pm$ 4.86 \\
+Loss-3 $+ 0.2\,\mathcal{L}_{\text{bound}}$ & 99.81 $\pm$ 0.06 & 98.58 $\pm$ 0.24 & 53.12 $\pm$ 3.79 \\
+Loss-3 $+ 0.8\,\mathcal{L}_{\text{bound}}$ & 99.81 $\pm$ 0.03 & 98.55 $\pm$ 0.11 & 51.10 $\pm$ 2.51 \\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\subsection{Loss Ablation and Boundary-Loss Weight}
+\label{sec:loss_ablation}
+The lower part of Table~\ref{tab:ablation} trains Arch-4 (MSBA-Net without CA) with subsets of the loss terms and three boundary-loss weights (seeds 42, 100, and 2026). The only addition with a significant effect is that of the Dice term to BCE: it raises tiny-defect IoU by 1.30\,pp ($p = 0.009$) and nominal IoU by 0.40\,pp. The addition of the focal term has a negligible effect on tiny-defect IoU ($+0.03$\,pp, $p = 0.632$) and that of the boundary term $-0.19$\,pp ($p = 0.417$). The boundary loss weight has no significant effect either: $\lambda_{\text{bound}} = 0.2$, 0.4, and 0.8 lead to 98.58\%, 98.56\%, and 98.55\% tiny-defect IoU ($p \ge 0.858$ against 0.4). Thus, on these data, the boundary supervision does not help the accuracy; the gains of MSBA-Net are from the architecture and from the Dice term.
+
+\subsection{Computational Efficiency}
+\label{sec:efficiency}
+Table~\ref{tab:benchmark} also provides the size, operations, and latency of all models (MSBA-Net without CA: 8.65\,M, 18.75 GMACs, 4.59\,ms), obtained in one session on one machine (RTX 5070 Ti Laptop GPU, PyTorch~\cite{paszke2019pytorch} 2.11, FP32, batch size 1, $256 \times 256$ input, median of 300 runs after 50 warm-up runs; one multiply-accumulate = two FLOPs). MSBA-Net uses 47\% more parameters and 65\% more operations than U-Net, and 2.5 times the latency, mainly because BAS and MSFP branches run at full resolution. It is faster than U-Net++, and HRNet-W18, and slower than DeepLabv3+, and SegFormer-B1. The quarter-resolution models have few operations (3.3--4.6 GMACs for HRNet-W18 and SegFormer-B1), but HRNet-W18's numerous small parallel convolutions make it the slowest model at batch size 1.
+
+\subsection{Robustness to Simulated Degradations}
+\label{sec:robustness}
+The last three columns of Table~\ref{tab:benchmark} evaluate models trained only on nominal images against low contrast (dimmed lighting), blur (defocus from strip flutter), and sensor noise. With no degradation images in training, every model is ineffective: low-contrast IoU falls to 39--53\%, blur to 30--46\%, and noise to 3--18\%. MSBA-Net has the lowest mean among the U-Net-type models under blur (30.16\%); after correction, it is significantly worse than HRNet-W18 ($-15.77$\,pp, $p_{\text{Holm}} = 0.021$), SegFormer-B1 ($-12.57$\,pp, $p_{\text{Holm}} = 0.026$), and Attention U-Net ($-11.55$\,pp, $p_{\text{Holm}} = 0.044$) under blur.
+
+To see if this is because of the architectures or training data, we retrained U-Net, U-Net++, Attention U-Net, DeepLabv3+, and MSBA-Net (five seeds each) with degradation augmentation and otherwise identical setting. Each training image is left unchanged or gets one of three degradations with equal probability: contrast scaling around its mean ($s \sim U(0.35, 1)$), Gaussian blur ($\sigma \sim U(0.5, 3)$), or Gaussian noise ($\sigma \sim U(5, 25)$ grey levels). The test setting lies inside these ranges, so the experiment evaluates how well the models can learn to cope with the degradations but not their generalization to unseen degradations. Augmentation improves every model on every degradation condition, by 23--46\,pp under low contrast, 18--34\,pp under blur, and 41--65\,pp under noise (all $p \le 0.003$, paired over seeds). It penalizes every model by 2--5\,pp under tiny defects (significant for every model) and up to 3.5\,pp under nominal images. Under augmentation, MSBA-Net achieves 97.16\% under low contrast, 64.26\% under blur, and 68.32\% under noise. None of the differences between it and U-Net, U-Net++, and Attention U-Net under these conditions is significant ($p_{\text{Holm}} \ge 0.12$). Under tiny defects, it achieves $95.83 \pm 0.38\%$: $+2.13$\,pp over U-Net ($p_{\text{Holm}} < 0.001$), $+3.06$\,pp over Attention U-Net ($p_{\text{Holm}} = 0.047$), and $+0.03$\,pp over U-Net++ ($p_{\text{Holm}} = 0.949$). Thus, the poor robustness reported in Table~\ref{tab:benchmark} is mainly due to training data, and the architecture of MSBA-Net does not give extra robustness to these degradations.
+
+\section{Limitations}
+\label{sec:limitations_and_robustness}
+Augmentation notwithstanding, blur and noise remain hard (59--68\% IoU for every model), and robustness outside the training range was not evaluated. The synthetic benchmark is saturated on nominal images, favours full-resolution decoders, and lacks real sensor artefacts. The scratch-trained models were tested with three seeds on the real datasets and the small validation split of KolektorSDD2 makes the checkpoint selection noisy. The boundary target geometry was not tuned. CA was selected on the NEU-Seg validation split after the first evaluation round, which favours NEU-Seg. The pretrained configuration was also selected on the NEU-Seg validation split, and the published results in Table~\ref{tab:literature} used different protocols. The size analysis relies on few defects per size bin in KolektorSDD2 and is not replicated on Severstal where we used our own random split since the competition test labels are not public. That split is not entirely free of duplicates either: at least 21 of its 2515 test images have a nearly identical copy in our training or validation set, which we did not remove. MSBA-Net v3 was selected on one NEU-Seg and two KolektorSDD2 validation runs, and its gains over the U-Net on KolektorSDD2 and Severstal are insignificant. It was motivated by the size analysis, using the test results of the former networks; only the selection among v3 variants was done on validation data only so the test results of v3 are not independent of the former test sets. The official NEU-Seg test set consists mostly of rotated copies of training images (809 of 840), so the NEU-Seg scores on it may be too high. For the scene-level split, we report only v3 and the pretrained U-Net; their configuration had been selected on the official split, which contains the same images, and the comparison with the six baselines uses the official split. Evaluation on further real data and on production lines remains to be done.
+
+\section{Conclusion and Future Work}
+\label{sec:conclusion_future}
+We introduced MSBA-Net v3, a network for small steel surface defects with multiple scales feature preservation, context aggregation, width head, and zero-initialized residual gates on a pretrained encoder, along with the experiments leading to it. Scratch-trained, the base version scores significantly higher than U-Net, U-Net++, Attention U-Net, and SegFormer-B1 on NEU-Seg ($80.31 \pm 0.17\%$ mIoU) and equal to DeepLabv3+ and HRNet-W18; the boundary loss does not provide measurable improvement, and robustness to degradations is achieved through augmentation rather than through the architecture. As opposed to a U-Net with the same pretrained encoder, the modules help in detecting small and thin defects but fail on large defects. MSBA-Net v3 addresses this issue: it scores higher than the same-encoder U-Net on all three real datasets ($+1.39$\,pp on NEU-Seg, significant; $+1.11$ and $+0.80$\,pp on KolektorSDD2 and Severstal, insignificant) and detects as many large defects as the U-Net on KolektorSDD2 at the expense of 0.70\,pp on NEU-Seg compared with the pretrained base version. On a NEU-Seg split without rotated copies between training and test, its advantage over the U-Net is smaller but remains ($+0.84$\,pp, $p = 0.030$). Future work will evaluate large inputs and pretraining for all baselines, reduce the variance on KolektorSDD2, and use further real data.
+
+\backmatter
+\section*{Declarations}
+\begin{itemize}
+\item Funding and competing interests: This research was not funded externally, and the authors declare no competing interests.
+\item Data and code availability: The code, the benchmark generator, and the results of all runs are available at \url{https://github.com/amenparmar/MSBA-Net}.
+\item Author contribution: Amen Parmar conceived the research framework, designed MSBA-Net, implemented all models, pipelines, and benchmarks, ran all experiments, and wrote the manuscript. Varun [contribution to be stated by the authors].
+\end{itemize}
+
+\bibliography{MSBA_Net_AW_cited}
+\end{document}
