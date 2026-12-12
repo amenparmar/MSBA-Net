@@ -1,0 +1,165 @@
+{
+ "candidate_pairs_lowres_r_ge_0.95": 4135,
+ "highpass_r_quantiles_candidates": {
+  "0.1": 0.005374656431376934,
+  "0.5": 0.05680564045906067,
+  "0.9": 0.2439321935176848,
+  "0.99": 0.9997922849655151
+ },
+ "highpass_r_quantiles_random_pairs": {
+  "0.5": 0.007419084897264838,
+  "0.9": 0.019701562821865082,
+  "0.99": 0.052284009978175054,
+  "1.0": 0.11535497009754181
+ },
+ "pairs_highpass_r_ge": {
+  "0.5": 117,
+  "0.7": 58,
+  "0.9": 44,
+  "0.95": 44
+ },
+ "images_in_highpass_dup_pairs_r_ge_0.9": 88,
+ "our_test_images_with_dup_in_train_or_val": 21,
+ "top_pairs": [
+  [
+   "3088a6a0d.jpg",
+   "7f3181e44.jpg",
+   1.0,
+   "test",
+   "train"
+  ],
+  [
+   "578b43574.jpg",
+   "9c5884cdd.jpg",
+   1.0,
+   "test",
+   "train"
+  ],
+  [
+   "46ace1c15.jpg",
+   "876e74fd6.jpg",
+   1.0,
+   "train",
+   "test"
+  ],
+  [
+   "32854e5bf.jpg",
+   "530227cd2.jpg",
+   1.0,
+   "val",
+   "test"
+  ],
+  [
+   "0d258e4ae.jpg",
+   "72322fc23.jpg",
+   1.0,
+   "train",
+   "train"
+  ],
+  [
+   "7c5b834b7.jpg",
+   "dea514023.jpg",
+   1.0,
+   "train",
+   "test"
+  ],
+  [
+   "1b7d7eec6.jpg",
+   "f801dd10b.jpg",
+   1.0,
+   "train",
+   "train"
+  ],
+  [
+   "05bc27672.jpg",
+   "dfefd11c4.jpg",
+   1.0,
+   "train",
+   "val"
+  ],
+  [
+   "ae35b6067.jpg",
+   "fdb5ae9d4.jpg",
+   1.0,
+   "test",
+   "train"
+  ],
+  [
+   "741a5c461.jpg",
+   "dae3c563a.jpg",
+   1.0,
+   "train",
+   "train"
+  ],
+  [
+   "5b1c96f09.jpg",
+   "e054a983d.jpg",
+   1.0,
+   "train",
+   "train"
+  ],
+  [
+   "dc0c6c0de.jpg",
+   "e4d9efbaa.jpg",
+   1.0,
+   "train",
+   "train"
+  ],
+  [
+   "3bd0fd84d.jpg",
+   "b719010ac.jpg",
+   1.0,
+   "test",
+   "train"
+  ],
+  [
+   "ad5a2ea44.jpg",
+   "e9fa75516.jpg",
+   1.0,
+   "train",
+   "train"
+  ],
+  [
+   "a1a0111dd.jpg",
+   "b30a3e3b6.jpg",
+   1.0,
+   "test",
+   "train"
+  ],
+  [
+   "63c219c6f.jpg",
+   "b1096a78f.jpg",
+   1.0,
+   "train",
+   "train"
+  ],
+  [
+   "24fce7ae0.jpg",
+   "edf12f5f1.jpg",
+   1.0,
+   "test",
+   "train"
+  ],
+  [
+   "8c2a5c8f7.jpg",
+   "abedd15e2.jpg",
+   1.0,
+   "train",
+   "val"
+  ],
+  [
+   "600a81590.jpg",
+   "eb5aec756.jpg",
+   1.0,
+   "val",
+   "train"
+  ],
+  [
+   "9b2ed195e.jpg",
+   "c30ecf35c.jpg",
+   1.0,
+   "train",
+   "train"
+  ]
+ ]
+}

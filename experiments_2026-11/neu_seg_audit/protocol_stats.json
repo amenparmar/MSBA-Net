@@ -1,0 +1,443 @@
+{
+ "missing": [],
+ "scores": {
+  "neuproto-base_UNetR34_s42": {
+   "best_val": 82.57287519732118,
+   "last": 82.13948702404775,
+   "best_test": 82.57287519732118,
+   "with_background": 86.36582127393412,
+   "best_val_epoch": 70,
+   "best_test_epoch": 70
+  },
+  "neuproto-base_UNetR34_s100": {
+   "best_val": 81.99516606467573,
+   "last": 81.65022962521518,
+   "best_test": 82.41073655201724,
+   "with_background": 85.91575895029067,
+   "best_val_epoch": 90,
+   "best_test_epoch": 69
+  },
+  "neuproto-base_UNetR34_s2026": {
+   "best_val": 82.33141259567923,
+   "last": 82.33831318934715,
+   "best_test": 82.64254586482197,
+   "with_background": 86.18194378655647,
+   "best_val_epoch": 97,
+   "best_test_epoch": 71
+  },
+  "neuproto-scratch_UNetR34_s42": {
+   "best_val": 81.81822417480458,
+   "last": 81.74244607384679,
+   "best_test": 81.82170789539138,
+   "with_background": 85.74105918515062,
+   "best_val_epoch": 99,
+   "best_test_epoch": 92
+  },
+  "neuproto-scratch_UNetR34_s100": {
+   "best_val": 81.61995767915526,
+   "last": 81.70837392808977,
+   "best_test": 81.73767121987156,
+   "with_background": 85.59474088884923,
+   "best_val_epoch": 86,
+   "best_test_epoch": 89
+  },
+  "neuproto-scratch_UNetR34_s2026": {
+   "best_val": 81.75529258546244,
+   "last": 81.71686177201815,
+   "best_test": 81.75529258546244,
+   "with_background": 85.69357338982044,
+   "best_val_epoch": 97,
+   "best_test_epoch": 97
+  },
+  "neuproto-in224_UNetR34_s42": {
+   "best_val": 82.99320384893618,
+   "last": 83.051434715513,
+   "best_test": 83.2026142554031,
+   "with_background": 86.69468306448013,
+   "best_val_epoch": 70,
+   "best_test_epoch": 77
+  },
+  "neuproto-in224_UNetR34_s100": {
+   "best_val": 82.95728573736056,
+   "last": 82.88706609110174,
+   "best_test": 83.18633533098675,
+   "with_background": 86.66612250852441,
+   "best_val_epoch": 90,
+   "best_test_epoch": 69
+  },
+  "neuproto-in224_UNetR34_s2026": {
+   "best_val": 82.90219667932722,
+   "last": 83.01894533636728,
+   "best_test": 83.22215642207163,
+   "with_background": 86.62167540128269,
+   "best_val_epoch": 75,
+   "best_test_epoch": 98
+  },
+  "neuproto-in384_UNetR34_s42": {
+   "best_val": 80.83442564565594,
+   "last": 81.00067256310597,
+   "best_test": 81.45852015676537,
+   "with_background": 85.01446989529693,
+   "best_val_epoch": 82,
+   "best_test_epoch": 77
+  },
+  "neuproto-in384_UNetR34_s100": {
+   "best_val": 81.11048843448755,
+   "last": 80.87482336383665,
+   "best_test": 81.50734271296083,
+   "with_background": 85.22535910088875,
+   "best_val_epoch": 93,
+   "best_test_epoch": 65
+  },
+  "neuproto-in384_UNetR34_s2026": {
+   "best_val": 81.70820252695667,
+   "last": 81.5764794509214,
+   "best_test": 81.77980377886657,
+   "with_background": 85.6836721527936,
+   "best_val_epoch": 96,
+   "best_test_epoch": 81
+  },
+  "neuproto-e30_UNetR34_s42": {
+   "best_val": 81.0942490893471,
+   "last": 81.27427650515739,
+   "best_test": 81.4616068132019,
+   "with_background": 85.19231302026624,
+   "best_val_epoch": 28,
+   "best_test_epoch": 29
+  },
+  "neuproto-e30_UNetR34_s100": {
+   "best_val": 81.21249975176427,
+   "last": 81.21249975176427,
+   "best_test": 81.52411163384407,
+   "with_background": 85.27730034730315,
+   "best_val_epoch": 30,
+   "best_test_epoch": 24
+  },
+  "neuproto-e30_UNetR34_s2026": {
+   "best_val": 81.63531860214543,
+   "last": 81.50508280512054,
+   "best_test": 81.63531860214543,
+   "with_background": 85.60423857916312,
+   "best_val_epoch": 29,
+   "best_test_epoch": 29
+  },
+  "neuproto-base_DeepLabV3Plus_s42": {
+   "best_val": 83.42384135192441,
+   "last": 83.42384135192441,
+   "best_test": 83.54036839254546,
+   "with_background": 87.03998602551606,
+   "best_val_epoch": 100,
+   "best_test_epoch": 99
+  },
+  "neuproto-base_DeepLabV3Plus_s100": {
+   "best_val": 83.42335310957868,
+   "last": 83.32405817258271,
+   "best_test": 83.60501120132518,
+   "with_background": 87.03374218239699,
+   "best_val_epoch": 94,
+   "best_test_epoch": 65
+  },
+  "neuproto-base_DeepLabV3Plus_s2026": {
+   "best_val": 83.28605332408513,
+   "last": 83.0799380548675,
+   "best_test": 83.28605332408513,
+   "with_background": 86.92746305282992,
+   "best_val_epoch": 81,
+   "best_test_epoch": 81
+  },
+  "neuproto-scratch_DeepLabV3Plus_s42": {
+   "best_val": 83.33832002561343,
+   "last": 83.38568787508378,
+   "best_test": 83.41734017307506,
+   "with_background": 86.94554488039604,
+   "best_val_epoch": 97,
+   "best_test_epoch": 92
+  },
+  "neuproto-scratch_DeepLabV3Plus_s100": {
+   "best_val": 83.27344646061273,
+   "last": 83.26857065306687,
+   "best_test": 83.32703727296307,
+   "with_background": 86.893473980224,
+   "best_val_epoch": 97,
+   "best_test_epoch": 89
+  },
+  "neuproto-scratch_DeepLabV3Plus_s2026": {
+   "best_val": 83.48671431365455,
+   "last": 83.48373055731652,
+   "best_test": 83.48671431365455,
+   "with_background": 87.05662162957807,
+   "best_val_epoch": 97,
+   "best_test_epoch": 97
+  },
+  "neuproto-in224_DeepLabV3Plus_s42": {
+   "best_val": 83.19337179731275,
+   "last": 83.18745549299946,
+   "best_test": 83.69452206849546,
+   "with_background": 86.86900132154648,
+   "best_val_epoch": 86,
+   "best_test_epoch": 70
+  },
+  "neuproto-in224_DeepLabV3Plus_s100": {
+   "best_val": 83.43718934397714,
+   "last": 83.38569331661894,
+   "best_test": 83.52638716656321,
+   "with_background": 87.05090032680876,
+   "best_val_epoch": 94,
+   "best_test_epoch": 84
+  },
+  "neuproto-in224_DeepLabV3Plus_s2026": {
+   "best_val": 83.53328443551622,
+   "last": 83.61214415522407,
+   "best_test": 83.68007375530361,
+   "with_background": 87.12365482923347,
+   "best_val_epoch": 96,
+   "best_test_epoch": 90
+  },
+  "neuproto-in384_DeepLabV3Plus_s42": {
+   "best_val": 83.74615254984484,
+   "last": 83.52599134048552,
+   "best_test": 83.7572796915908,
+   "with_background": 87.28252486118004,
+   "best_val_epoch": 71,
+   "best_test_epoch": 70
+  },
+  "neuproto-in384_DeepLabV3Plus_s100": {
+   "best_val": 83.39108757919496,
+   "last": 83.33658959401826,
+   "best_test": 83.50119948106719,
+   "with_background": 87.00702893115775,
+   "best_val_epoch": 97,
+   "best_test_epoch": 56
+  },
+  "neuproto-in384_DeepLabV3Plus_s2026": {
+   "best_val": 83.68753978432842,
+   "last": 83.65322192330619,
+   "best_test": 83.81403068541054,
+   "with_background": 87.23685278825128,
+   "best_val_epoch": 96,
+   "best_test_epoch": 81
+  },
+  "neuproto-e30_DeepLabV3Plus_s42": {
+   "best_val": 82.31015690414056,
+   "last": 82.36641026048744,
+   "best_test": 82.3718226876876,
+   "with_background": 86.14934550447697,
+   "best_val_epoch": 27,
+   "best_test_epoch": 24
+  },
+  "neuproto-e30_DeepLabV3Plus_s100": {
+   "best_val": 82.55808846376993,
+   "last": 82.55808846376993,
+   "best_test": 82.55808846376993,
+   "with_background": 86.3359597066707,
+   "best_val_epoch": 30,
+   "best_test_epoch": 30
+  },
+  "neuproto-e30_DeepLabV3Plus_s2026": {
+   "best_val": 82.59188137517182,
+   "last": 82.54846799860528,
+   "best_test": 82.62727453006062,
+   "with_background": 86.36030272916685,
+   "best_val_epoch": 29,
+   "best_test_epoch": 26
+  }
+ },
+ "effects": [
+  {
+   "model": "UNetR34",
+   "effect": "scratch",
+   "n": 3,
+   "diffs": [
+    -0.7546510225165974,
+    -0.375208385520466,
+    -0.5761200102167834
+   ],
+   "mean": -0.5686598060846156,
+   "sd": 0.18983129267039908,
+   "p": 0.03519637899999323,
+   "p_holm": 0.31676741099993905
+  },
+  {
+   "model": "UNetR34",
+   "effect": "in224",
+   "n": 3,
+   "diffs": [
+    0.42032865161499444,
+    0.9621196726848353,
+    0.5707840836479932
+   ],
+   "mean": 0.651077469315941,
+   "sd": 0.27967775825848495,
+   "p": 0.056358231370876914,
+   "p_holm": 0.4508658509670153
+  },
+  {
+   "model": "UNetR34",
+   "effect": "in384",
+   "n": 3,
+   "diffs": [
+    -1.7384495516652407,
+    -0.8846776301881789,
+    -0.6232100687225568
+   ],
+   "mean": -1.0821124168586589,
+   "sd": 0.5832453577348727,
+   "p": 0.08471252585659049,
+   "p_holm": 0.5082751551395429
+  },
+  {
+   "model": "UNetR34",
+   "effect": "e30",
+   "n": 3,
+   "diffs": [
+    -1.4786261079740797,
+    -0.7826663129114593,
+    -0.6960939935337933
+   ],
+   "mean": -0.9857954714731108,
+   "sd": 0.42899326198213156,
+   "p": 0.0577148716570072,
+   "p_holm": 0.4508658509670153
+  },
+  {
+   "model": "UNetR34",
+   "effect": "checkpoint: last",
+   "n": 3,
+   "diffs": [
+    -0.4333881732734284,
+    -0.34493643946055386,
+    0.006900593667921839
+   ],
+   "mean": -0.2571413396886868,
+   "sd": 0.23290456034961554,
+   "p": 0.1959804986351251,
+   "p_holm": 0.9799024931756255
+  },
+  {
+   "model": "UNetR34",
+   "effect": "checkpoint: best_test",
+   "n": 3,
+   "diffs": [
+    0.0,
+    0.4155704873415118,
+    0.31113326914274353
+   ],
+   "mean": 0.24223458549475177,
+   "sd": 0.21618274432441395,
+   "p": null,
+   "p_holm": null
+  },
+  {
+   "model": "UNetR34",
+   "effect": "background counted",
+   "n": 3,
+   "diffs": [
+    3.7929460766129353,
+    3.920592885614937,
+    3.8505311908772484
+   ],
+   "mean": 3.8546900510350404,
+   "sd": 0.06392494857610313,
+   "p": null,
+   "p_holm": null
+  },
+  {
+   "model": "DeepLabV3Plus",
+   "effect": "scratch",
+   "n": 3,
+   "diffs": [
+    -0.08552132631098175,
+    -0.14990664896595263,
+    0.20066098956941403
+   ],
+   "mean": -0.011588995235840116,
+   "sd": 0.1866116541931911,
+   "p": 0.9241596954267325,
+   "p_holm": 1.0
+  },
+  {
+   "model": "DeepLabV3Plus",
+   "effect": "in224",
+   "n": 3,
+   "diffs": [
+    -0.23046955461165908,
+    0.01383623439845394,
+    0.24723111143109122
+   ],
+   "mean": 0.010199263739295361,
+   "sd": 0.2388710996564957,
+   "p": 0.9477774791780341,
+   "p_holm": 1.0
+  },
+  {
+   "model": "DeepLabV3Plus",
+   "effect": "in384",
+   "n": 3,
+   "diffs": [
+    0.3223111979204276,
+    -0.03226553038372515,
+    0.4014864602432908
+   ],
+   "mean": 0.23051070925999775,
+   "sd": 0.2309885162339137,
+   "p": 0.22604543655502293,
+   "p_holm": 0.9799024931756255
+  },
+  {
+   "model": "DeepLabV3Plus",
+   "effect": "e30",
+   "n": 3,
+   "diffs": [
+    -1.1136844477838537,
+    -0.8652646458087503,
+    -0.6941719489133078
+   ],
+   "mean": -0.8910403475019706,
+   "sd": 0.21094068899926788,
+   "p": 0.01817350058839632,
+   "p_holm": 0.18173500588396319
+  },
+  {
+   "model": "DeepLabV3Plus",
+   "effect": "checkpoint: last",
+   "n": 3,
+   "diffs": [
+    0.0,
+    -0.09929493699597458,
+    -0.20611526921763357
+   ],
+   "mean": -0.10180340207120271,
+   "sd": 0.10308052846653253,
+   "p": 0.22928526789804254,
+   "p_holm": 0.9799024931756255
+  },
+  {
+   "model": "DeepLabV3Plus",
+   "effect": "checkpoint: best_test",
+   "n": 3,
+   "diffs": [
+    0.11652704062105101,
+    0.18165809174649894,
+    0.0
+   ],
+   "mean": 0.09939504412251665,
+   "sd": 0.0920328449645245,
+   "p": null,
+   "p_holm": null
+  },
+  {
+   "model": "DeepLabV3Plus",
+   "effect": "background counted",
+   "n": 3,
+   "diffs": [
+    3.6161446735916485,
+    3.6103890728183075,
+    3.64140972874479
+   ],
+   "mean": 3.622647825051582,
+   "sd": 0.01650116685905679,
+   "p": null,
+   "p_holm": null
+  }
+ ]
+}

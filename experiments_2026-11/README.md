@@ -68,3 +68,21 @@ of their surface with a training or validation image. Both results are therefore
 (+0.84 pp, p = 0.030); the 711 images without such overlap, v3 78.63 and U-Net 77.61 (+1.02 pp, p = 0.024).
 
 `neu_scenes.json` holds image names and indices only, no images.
+
+## Added 2026-12-12: audit of the official NEU-Seg split (paper in preparation)
+Folder `neu_seg_audit/`. Dataset paths are read from `NEU_SEG_DIR` (default `data/NEU_Seg`, the official release
+github.com/DHW-Master/NEU_Seg, commit da8cebe) and `KSDD2_DIR`. No images are included.
+
+| Step | Script | Output |
+|---|---|---|
+| Copies of official test images in the official training part (8 rotations/flips, Pearson r), mask agreement | `neu_official_audit.py` | `neu_official_audit.json`, **`neu_official_audit.csv` (list of copies: test image, training image, rotation, r, mask IoU)** |
+| Example figure | `neu_examples_fig.py` | `neu_leakage_examples.png` |
+| Crossover experiment: same test images with / without their rotated copies in training, equal training size (4 networks x 3 seeds) | `swap_exp.py`, `swap_stats.py`, `swap_clean_eval.py` | `swap_split.json`, `runs/neuswap-*.json`, `swap_stats.json`, `swap_clean_eval.json` (without test images that overlap training after a shift) |
+| Protocol study on the official split (U-Net R34, DeepLabv3+ R50; pretraining, input size, epochs, checkpoint, background; 3 seeds) | `protocol_exp.py`, `protocol_queue.py`, `protocol_stats.py` | `runs/neuproto-*.json`, `protocol_epochs/*.json` (per-epoch confusion matrices), `protocol_stats.json` |
+| KolektorSDD2 / Severstal duplicate checks | `ksdd2_sev_audit.py`, `sev_verify.py` | `ksdd2_sev_audit.json`, `sev_verify.json` (use `sev_verify.json` for Severstal: low-resolution r is not valid there) |
+| All numbers and figures of the paper | `paper_numbers/make_numbers.py`, `paper_numbers/make_figures.py` | `paper_numbers/numbers.json` |
+
+`neu_scenes.json` and `neu_shift_overlap.json` are copies of the files in `scene_split/`. Checkpoints (`.pth`) are not included,
+so `swap_clean_eval.py` needs re-trained models. Main results: 809 of the 840 official test images have a copy in the
+training part (807 rotated by 90/180/270 degrees); copies in training raised the mean IoU of the same test images by
++1.56 (U-Net) to +3.12 (SegFormer-B1) percentage points.
